@@ -1,0 +1,471 @@
+package com.example.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.core.common.LocalizationHelper
+import com.example.core.datastore.AppLanguage
+import com.example.core.designsystem.LedgerCard
+import com.example.core.designsystem.MonoTextStyles
+import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ThemeMode
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showOwnerDialog by remember { mutableStateOf(false) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showAuditDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showResetDemoDialog by remember { mutableStateOf(false) }
+    var showClearDataDialog by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TaskFlowTopBar(
+                title = stringResource(R.string.settings_and_security),
+                subtitle = stringResource(R.string.offline_apache),
+                onBack = onBack
+            )
+        }
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (state.isBusy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            if (state.errorMessage != null || state.statusMessage != null) {
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    Text(state.errorMessage ?: state.statusMessage ?: "")
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("settings_list"),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    LedgerCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.owner_profile), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    state.ownerProfile?.let { "${it.name} • ${it.businessName.ifBlank { it.phone }}" }
+                                        ?: stringResource(R.string.owner_profile_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showOwnerDialog = true },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.testTag("edit_owner_button")
+                            ) {
+                                Text(if (state.ownerProfile == null) stringResource(R.string.setup) else stringResource(R.string.edit))
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    LedgerCard {
+                        Text(stringResource(R.string.language_localization), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppLanguage.entries.forEach { lang ->
+                                FilterChip(
+                                    selected = state.settings.language == lang,
+                                    onClick = { viewModel.setLanguage(lang) },
+                                    label = { Text(lang.displayName) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier.testTag("lang_chip_${lang.tag}")
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.bengali_numerals_label), style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.bengali_numerals_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = state.settings.bengaliNumerals,
+                                onCheckedChange = viewModel::setBengaliNumerals,
+                                modifier = Modifier.testTag("bengali_numerals_switch")
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    LedgerCard {
+                        Text(stringResource(R.string.appearance_theme), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ThemeMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = state.settings.themeMode == mode,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    label = { Text(LocalizationHelper.themeModeLabel(mode)) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    LedgerCard {
+                        Text(stringResource(R.string.app_lock_privacy), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.pin_lock_label), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (state.settings.pinEnabled) stringResource(R.string.pin_lock_active) else stringResource(R.string.not_configured),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (state.settings.pinEnabled) {
+                                OutlinedButton(onClick = viewModel::disablePin, shape = MaterialTheme.shapes.small) {
+                                    Text(stringResource(R.string.disable))
+                                }
+                            } else {
+                                Button(
+                                    onClick = { showPinDialog = true },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.testTag("enable_pin_button")
+                                ) {
+                                    Text(stringResource(R.string.enable_pin))
+                                }
+                            }
+                        }
+                        if (state.settings.pinEnabled) {
+                            Spacer(Modifier.height(8.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.biometric_unlock), style = MaterialTheme.typography.titleSmall)
+                                    Text(stringResource(R.string.biometric_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(
+                                    checked = state.settings.biometricEnabled,
+                                    onCheckedChange = viewModel::setBiometricEnabled
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    LedgerCard(onClick = { showAuditDialog = true }, modifier = Modifier.testTag("view_audit_log_card")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(stringResource(R.string.immutable_audit_log), style = MaterialTheme.typography.titleMedium)
+                                Text("${state.auditLogs.size} ${stringResource(R.string.audit_log_subtitle)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(stringResource(R.string.view), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+
+                item {
+                    LedgerCard {
+                        Text(stringResource(R.string.demo_reset_title), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.demo_reset_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showResetDemoDialog = true },
+                                enabled = !state.isBusy,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("reset_demo_data_button")
+                            ) {
+                                Text(stringResource(R.string.reset_demo_data))
+                            }
+                            OutlinedButton(
+                                onClick = { showClearDataDialog = true },
+                                enabled = !state.isBusy,
+                                shape = MaterialTheme.shapes.small,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("clear_business_data_button")
+                            ) {
+                                Text(stringResource(R.string.clear_all_data))
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    LedgerCard(onClick = { showAboutDialog = true }) {
+                        Text(stringResource(R.string.about_license), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.about_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showOwnerDialog) {
+        var name by remember { mutableStateOf(state.ownerProfile?.name ?: "") }
+        var phone by remember { mutableStateOf(state.ownerProfile?.phone ?: "") }
+        var email by remember { mutableStateOf(state.ownerProfile?.email ?: "") }
+        var business by remember { mutableStateOf(state.ownerProfile?.businessName ?: "") }
+        var address by remember { mutableStateOf(state.ownerProfile?.address ?: "") }
+
+        AlertDialog(
+            onDismissRequest = { showOwnerDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text(stringResource(R.string.owner_profile)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.full_name_required)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text(stringResource(R.string.phone)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = business, onValueChange = { business = it }, label = { Text(stringResource(R.string.business_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(stringResource(R.string.office_address)) }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.saveOwnerProfile(name, phone, email, business, address)
+                        showOwnerDialog = false
+                    },
+                    enabled = name.isNotBlank()
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showOwnerDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    if (showPinDialog) {
+        var pin by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text(stringResource(R.string.set_pin_title)) },
+            text = {
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        val ascii = com.example.core.common.MoneyFormatter.toAsciiDigits(it)
+                        if (ascii.length <= 8 && ascii.all { ch -> ch in '0'..'9' }) pin = ascii
+                    },
+                    label = { Text(stringResource(R.string.pin_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.setupPin(pin)
+                        showPinDialog = false
+                    },
+                    enabled = pin.length in 4..8
+                ) {
+                    Text(stringResource(R.string.enable_pin))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    if (showAuditDialog) {
+        AlertDialog(
+            onDismissRequest = { showAuditDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text("${stringResource(R.string.immutable_audit_log)} (${state.auditLogs.size})") },
+            text = {
+                LazyColumn(modifier = Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(state.auditLogs, key = { it.id }) { log ->
+                        Column {
+                            Text("${log.action} • ${log.entityType}", style = MaterialTheme.typography.titleSmall)
+                            Text(log.detailsJson, style = MonoTextStyles.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { showAuditDialog = false }) { Text(stringResource(R.string.close)) } }
+        )
+    }
+
+    if (showResetDemoDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDemoDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text(stringResource(R.string.reset_demo_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.reset_demo_confirm_msg),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetDemoDialog = false
+                        viewModel.resetDemoData()
+                    },
+                    modifier = Modifier.testTag("confirm_reset_demo_button")
+                ) {
+                    Text(stringResource(R.string.load_demo_data))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDemoDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    if (showClearDataDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDataDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text(stringResource(R.string.clear_business_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.clear_business_confirm_msg),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearDataDialog = false
+                        viewModel.clearAllBusinessData()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_clear_data_button")
+                ) {
+                    Text(stringResource(R.string.clear_all))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDataDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text(stringResource(R.string.app_name)) },
+            text = {
+                Text(
+                    stringResource(R.string.about_body),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = { Button(onClick = { showAboutDialog = false }) { Text(stringResource(R.string.close)) } }
+        )
+    }
+}

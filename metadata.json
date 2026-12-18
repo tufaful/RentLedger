@@ -1,0 +1,8 @@
+{
+  "name": "Remix RentLedger",
+  "description": "Offline-first Android rental management and accounting application for landlords to track properties, units, tenants, and finances.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
