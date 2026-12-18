@@ -1,21 +1,31 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Preserve readable line numbers for crash stack traces while hiding source filenames.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve Kotlin metadata and serialization annotations used by Navigation Compose & BackupManager.
+-keepattributes *Annotation*,InnerClasses,Signature,EnclosingMethod,RuntimeVisibleAnnotations
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep kotlinx.serialization generated serializers and Companion.serializer() accessors.
+-if @kotlinx.serialization.Serializable class **
+-keepclassmembers class <1> {
+    static <1>$Companion Companion;
+}
+-if @kotlinx.serialization.Serializable class ** {
+    static **$* *;
+}
+-keepclassmembers class <2>$<3> {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.example.core.backup.BackupEnvelope { *; }
+-keep,includedescriptorclasses class com.example.core.backup.BackupEnvelope$$serializer { *; }
+-keep,includedescriptorclasses class com.example.core.backup.BackupManifest { *; }
+-keep,includedescriptorclasses class com.example.core.backup.BackupManifest$$serializer { *; }
+-keep,includedescriptorclasses class com.example.feature.navigation.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep WorkManager CoroutineWorker class & constructor.
+-keep class com.example.core.notifications.ReminderWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Keep Room database implementations.
+-keep class * extends androidx.room.RoomDatabase { *; }
