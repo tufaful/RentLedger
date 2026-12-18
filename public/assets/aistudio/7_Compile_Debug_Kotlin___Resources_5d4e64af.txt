@@ -1,0 +1,78 @@
+﻿2026-12-18T16:01:58.2671753Z ##[group]Run ./gradlew :app:compileDebugKotlin :app:assembleDebug
+2026-12-18T16:01:58.2672312Z [36;1m./gradlew :app:compileDebugKotlin :app:assembleDebug[0m
+2026-12-18T16:01:58.2707269Z shell: /usr/bin/bash -e {0}
+2026-12-18T16:01:58.2707584Z env:
+2026-12-18T16:01:58.2707945Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-18T16:01:58.2708725Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-18T16:01:58.2709345Z ##[endgroup]
+2026-12-18T16:01:58.3867093Z Downloading https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
+2026-12-18T16:02:00.4652445Z .............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+2026-12-18T16:02:01.8323328Z 
+2026-12-18T16:02:01.8324314Z Welcome to Gradle 9.3.1!
+2026-12-18T16:02:01.8324964Z 
+2026-12-18T16:02:01.8325580Z Here are the highlights of this release:
+2026-12-18T16:02:01.8326566Z  - Test reporting improvements
+2026-12-18T16:02:01.8327474Z  - Error and warning improvements
+2026-12-18T16:02:01.8328425Z  - Build authoring improvements
+2026-12-18T16:02:01.8329338Z 
+2026-12-18T16:02:01.8330004Z For more details see https://docs.gradle.org/9.3.1/release-notes.html
+2026-12-18T16:02:01.8330834Z 
+2026-12-18T16:02:01.9307912Z Starting a Gradle Daemon (subsequent builds will be faster)
+2026-12-18T16:02:05.6320243Z Calculating task graph as no cached configuration is available for tasks: :app:compileDebugKotlin :app:assembleDebug
+2026-12-18T16:06:45.3370045Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-12-18T16:06:45.3371139Z > Task :app:preBuild UP-TO-DATE
+2026-12-18T16:06:45.3371991Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-18T16:06:45.3372772Z > Task :app:generateDebugBuildConfig
+2026-12-18T16:06:45.3373325Z 
+2026-12-18T16:06:45.3373709Z > Task :app:processDebugGoogleServices
+2026-12-18T16:06:45.3374424Z File google-services.json is missing.
+2026-12-18T16:06:45.3375208Z The Google Services Plugin cannot function without it.
+2026-12-18T16:06:45.3378857Z Searched locations: /home/runner/work/RentLedger/RentLedger/app/src/debug/google-services.json, /home/runner/work/RentLedger/RentLedger/app/src/debug/google-services.json, /home/runner/work/RentLedger/RentLedger/app/src/google-services.json, /home/runner/work/RentLedger/RentLedger/app/src/debug/google-services.json, /home/runner/work/RentLedger/RentLedger/app/src/Debug/google-services.json, /home/runner/work/RentLedger/RentLedger/app/google-services.json
+2026-12-18T16:06:45.3382444Z 
+2026-12-18T16:06:45.3382817Z > Task :app:generateDebugResources
+2026-12-18T16:06:45.4340066Z > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+2026-12-18T16:06:45.8330226Z > Task :app:packageDebugResources
+2026-12-18T16:06:49.5312545Z > Task :app:javaPreCompileDebug
+2026-12-18T16:06:49.5320470Z > Task :app:desugarDebugFileDependencies
+2026-12-18T16:06:49.7317606Z > Task :app:checkDebugDuplicateClasses
+2026-12-18T16:06:50.1307907Z > Task :app:processDebugNavigationResources
+2026-12-18T16:06:50.4336141Z > Task :app:mergeDebugAssets
+2026-12-18T16:06:50.4371358Z > Task :app:compressDebugAssets
+2026-12-18T16:07:19.5309995Z > Task :app:checkDebugAarMetadata
+2026-12-18T16:07:19.7310407Z > Task :app:mergeExtDexDebug
+2026-12-18T16:07:20.1310160Z > Task :app:parseDebugLocalResources
+2026-12-18T16:07:20.4319781Z > Task :app:mergeLibDexDebug
+2026-12-18T16:07:39.7309865Z > Task :app:mapDebugSourceSetPaths
+2026-12-18T16:07:40.2340030Z > Task :app:generateDebugRFile
+2026-12-18T16:07:45.4307551Z > Task :app:compileDebugNavigationResources
+2026-12-18T16:07:45.5308460Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-18T16:07:45.5380075Z > Task :app:extractDeepLinksDebug
+2026-12-18T16:07:48.5340047Z > Task :app:processDebugMainManifest
+2026-12-18T16:07:48.8307436Z > Task :app:processDebugManifest
+2026-12-18T16:07:48.9320301Z > Task :app:processDebugManifestForPackage
+2026-12-18T16:07:49.0344600Z > Task :app:mergeDebugJniLibFolders
+2026-12-18T16:07:51.1309834Z > Task :app:mergeDebugNativeLibs
+2026-12-18T16:07:51.2309370Z 
+2026-12-18T16:07:51.2355181Z > Task :app:stripDebugDebugSymbols
+2026-12-18T16:07:51.2390409Z Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
+2026-12-18T16:07:51.3309395Z 
+2026-12-18T16:07:51.3329737Z > Task :app:validateSigningDebug FAILED
+2026-12-18T16:07:51.6307222Z > Task :app:mergeDebugResources
+2026-12-18T16:08:10.2307895Z > Task :app:kspDebugKotlin
+2026-12-18T16:08:32.2306821Z 
+2026-12-18T16:08:32.2308129Z FAILURE: Build failed with an exception.
+2026-12-18T16:08:32.2327070Z 28 actionable tasks: 28 executed
+2026-12-18T16:08:32.2338167Z 
+2026-12-18T16:08:32.2338473Z * What went wrong:
+2026-12-18T16:08:32.2339289Z Execution failed for task ':app:validateSigningDebug'.
+2026-12-18T16:08:32.2340470Z > Keystore file '/home/runner/work/RentLedger/RentLedger/debug.keystore' not found for signing config 'debugConfig'.
+2026-12-18T16:08:32.2341349Z 
+2026-12-18T16:08:32.2341522Z * Try:
+2026-12-18T16:08:32.2341968Z > Run with --stacktrace option to get the stack trace.
+2026-12-18T16:08:32.2342651Z > Run with --info or --debug option to get more log output.
+2026-12-18T16:08:32.2343460Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+2026-12-18T16:08:32.2344250Z > Get more help at https://help.gradle.org.
+2026-12-18T16:08:32.2344611Z 
+2026-12-18T16:08:32.2344774Z BUILD FAILED in 6m 33s
+2026-12-18T16:08:32.2345192Z Configuration cache entry stored.
+2026-12-18T16:08:32.6333884Z ##[error]Process completed with exit code 1.

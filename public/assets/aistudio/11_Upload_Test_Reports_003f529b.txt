@@ -1,0 +1,15 @@
+﻿2026-12-18T16:08:32.6413638Z ##[group]Run actions/upload-artifact@v4
+2026-12-18T16:08:32.6413967Z with:
+2026-12-18T16:08:32.6414177Z   name: test-reports
+2026-12-18T16:08:32.6414413Z   path: app/build/reports/
+2026-12-18T16:08:32.6414673Z   if-no-files-found: warn
+2026-12-18T16:08:32.6414916Z   compression-level: 6
+2026-12-18T16:08:32.6415145Z   overwrite: false
+2026-12-18T16:08:32.6415373Z   include-hidden-files: false
+2026-12-18T16:08:32.6415615Z env:
+2026-12-18T16:08:32.6415926Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-18T16:08:32.6416434Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-18T16:08:32.6416823Z ##[endgroup]
+2026-12-18T16:08:32.8047696Z (node:2857) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T16:08:32.8049282Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T16:08:32.8066267Z ##[warning]No files were found with the provided path: app/build/reports/. No artifacts will be uploaded.
