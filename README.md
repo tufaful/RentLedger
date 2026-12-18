@@ -1,89 +1,128 @@
 # RentLedger 🏢📊
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Android%20(API%2024%2B)-green.svg)]()
-[![Tech Stack](https://img.shields.io/badge/Tech-Kotlin%20%7C%20Jetpack%20Compose%20%7C%20Room-orange.svg)]()
-[![Language](https://img.shields.io/badge/Docs-English%20%7C%20%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE-teal.svg)](README_BN.md)
+[![Latest Release](https://img.shields.io/github/v/release/tufaful/RentLedger?label=Download&color=2e7d32)](https://github.com/tufaful/RentLedger/releases/latest)
+[![Platform](https://img.shields.io/badge/Android-7.0%2B-3ddc84.svg?logo=android&logoColor=white)](https://github.com/tufaful/RentLedger/releases/latest)
+[![Offline](https://img.shields.io/badge/100%25-Offline%20%26%20Private-blue.svg)](#-privacy--security)
+[![Language](https://img.shields.io/badge/Language-English%20%7C%20%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE-teal.svg)](README_BN.md)
 
-**RentLedger** is a robust, 100% offline-first native Android rental property management and double-entry accounting application built for landlords, property managers, and real estate portfolio owners. Developed by **Tufaful Ambia**.
+**RentLedger** is a complete, 100% offline rental property management and accounting app for Android. Built for landlords, house owners, and property managers who want accurate accounts, instant rent receipts, and financial reports—**with complete privacy, no internet required, and no monthly subscription.**
 
 > 🌐 **বাংলায় পড়ুন:** [README_BN.md](README_BN.md)
 
 ---
 
-## 🌟 Key Features & Highlights
+## 📥 Download & Install
 
-- **🔐 100% Offline & Private**: Powered by a 26-table Room SQLite database (`rentledger.db`) with foreign keys, composite unique constraints, and exported schemas—zero cloud dependencies, external telemetry, or subscriptions.
-- **⚖️ Double-Entry Accounting Engine**: Strict double-entry bookkeeping in integer minor currency units (poisha for BDT `৳`). Every posted transaction enforces `Debit == Credit` with immutable journal entries, Chart of Accounts, and reversal-only corrections.
-- **🧾 Universal Interactive Transaction Vouchers**: Tap any transaction across **Home**, **Payments**, **Expenses**, **Security Deposits**, **Monthly Billing**, or **General Ledger** to inspect an itemized voucher with verified `Dr / Cr` journal lines, **Share Text**, **Share PDF**, **Save PDF** (Storage Access Framework), and **Copy Summary**.
-- **🏘️ Complete Portfolio & Tenancy Lifecycle**: Multi-property and multi-unit management, vacant/occupied status tracking, tenant directory, historical tenancy records, and effective-dated rent terms.
-- **💡 Monthly Billing, Utilities & Payment Allocation**: Idempotent monthly rent runs, metered & fixed utility billing, multi-charge payment allocation, automatic tenant advance balance handling, security deposit liability tracking/refunds/deductions, and draft/posted property expenses.
-- **📈 15 Professional Financial Reports**: Monthly & Annual Rent, Property/Tenant/Unit-wise statements, Collection, Outstanding receivables, Advance balances, Security Deposit liability, Utility, Expense, Cash Book, General Ledger, Trial Balance, and Income & Expense Statement—exportable to **PDF**, **CSV**, and **XLSX**.
-- **🔒 Encrypted Backups, Audit Log & App Lock**:
-  - **AES-256-GCM** password-encrypted `.rledger` backup bundles with PBKDF2 key derivation, SHA-256 integrity checks, and automatic pre-restore safety snapshots.
-  - **PIN & Biometric App Lock** backed by Android Keystore & AndroidX Biometric.
-  - **Immutable Audit Log** recording portfolio, billing, security, and backup events.
-- **🔔 Local Reminders & Demo Sandbox**: Offline WorkManager rent due and lease expiry alerts, plus an authentic double-entry demo portfolio seeder with one-tap demo reset or clean slate wipe in Settings.
-- **🌐 Bilingual & Customizable UI**: Full **English** and **Bengali (`বাংলা`)** localization, optional **Bengali numerals (`০১২৩৪৫৬৭৮৯`)**, Light / Dark / System Material 3 themes, and custom typography (`Libre Franklin`, `Outfit`, `JetBrains Mono`).
+1. Open the [**Latest Release**](https://github.com/tufaful/RentLedger/releases/latest) page.
+2. Under **Assets**, download the signed release APK file (`app-release.apk`).
+3. Tap the downloaded APK on your Android phone to install it.  
+   *(If Android asks, allow **"Install unknown apps"** for your browser or file manager.)*
+4. *(Optional)* Verify the download integrity using the attached `SHA256SUMS.txt` file.
+
+**Requirements:** Android **7.0 (Nougat)** or newer.
+
+> **Updating from an older version:** Simply download and install the newer `app-release.apk` over the existing app—your data stays intact. Still, taking a quick backup before updating is always good practice.
 
 ---
 
-## 🏗️ Architecture & Tech Stack
+## ✨ What You Can Do with RentLedger
 
-- **Architecture**: Clean Architecture + MVVM (`core/`, `domain/`, `data/`, `di/`, `feature/`) with constructor injection (`RentLedgerContainer` & `RentLedgerViewModelFactory`).
-- **UI & Design System**: Jetpack Compose + Material Design 3 + Type-safe Navigation Compose (`@Serializable` routes) + Edge-to-Edge layout.
-- **Persistence & Preferences**: Room SQLite (`2.7.0` with KSP) + Jetpack DataStore Preferences.
-- **Concurrency & Background**: Kotlin Coroutines & `StateFlow` + WorkManager (`ReminderWorker`).
-- **Security & Export**: Android Keystore, AndroidX Biometric, custom PDF (`PdfDocument`), CSV, and XLSX (`ZipOutputStream`) export engine.
-- **SDK Targets**: `minSdk = 24`, `compileSdk / targetSdk = 36`, Java 11.
+### 🏘️ Properties, Units & Tenants
+- Manage multiple buildings/properties and individual flats, shops, or offices in one place.
+- Instantly see which units are **Vacant** or **Occupied**.
+- Store tenant details, tenancy history, and lease start/end dates.
+- Update rent amounts with effective dates without affecting past billing history.
+
+### 💡 Monthly Rent & Utility Billing
+- Generate monthly rent bills for all active units in one tap—without accidental duplicates.
+- Track both **fixed** and **meter-based** utility charges (electricity, gas, water, service charges, etc.).
+
+### 💰 Payments, Advances & Security Deposits
+- Record full or partial payments and allocate them cleanly across multiple unpaid bills.
+- Automatically track **tenant advance balances** and apply them to future bills.
+- Manage **security deposits** separately as liabilities—record collections, deductions, and refunds accurately.
+
+### 🧾 Instant Interactive Vouchers & Receipts
+- Tap any transaction across **Home**, **Payments**, **Expenses**, **Security Deposits**, **Monthly Billing**, or **General Ledger** to open its itemized voucher.
+- **Share Text**, **Share PDF**, **Save PDF** to your device, or **Copy Summary** in seconds.
+
+### 🧰 Property Expenses
+- Record maintenance, repair, utility, and operational costs as drafts or posted expenses so your true net income is always clear.
+
+### ⚖️ Accurate, Reliable Accounting
+- Powered by strict double-entry bookkeeping behind the scenes—every entry stays balanced automatically (`Debit = Credit`).
+- Corrections use safe reversals rather than silently deleting history, keeping your books transparent and auditable.
+
+### 📈 15 Ready-to-Share Financial Reports
+Generate professional reports anytime and export them as **PDF**, **CSV**, or **Excel (XLSX)**:
+- Monthly & Annual Rent Statements
+- Property-wise, Unit-wise & Tenant-wise Statements
+- Collection & Outstanding Receivables
+- Advance Balances & Security Deposit Liability
+- Utility & Expense Reports
+- Cash Book, General Ledger, Trial Balance & Income/Expense Statement
+
+### 🔔 Offline Reminders
+- Get local reminders for upcoming rent due dates and expiring leases—no cloud notification service needed.
+
+### 🌐 Built for You
+- Full **English** and **Bengali (`বাংলা`)** interface.
+- Optional **Bengali numerals (`০১২৩৪৫৬৭৮৯`)**.
+- **Light**, **Dark**, or **System** theme.
 
 ---
 
-## 📂 Repository Structure
+## 🔒 Privacy & Security
 
-```text
-├── app/src/main/java/com/example/
-│   ├── core/       # BackupManager, ReportExportEngine, PinSecurityManager, ReminderWorker,
-│   │               # Room Database (26 entities, 6 DAOs), DataStore, Design System & Voucher Modal
-│   ├── domain/     # Pure Kotlin AccountingEngine, Domain Models, Exceptions & Repository interfaces
-│   ├── data/       # Repository implementations, Entity Mappers, DemoDataSeeder & TransactionVoucherResolver
-│   ├── di/         # Manual DI container (RentLedgerContainer) & ViewModelFactory
-│   └── feature/    # Compose screens & ViewModels (Dashboard, Properties, Tenants, Billing,
-│                   # Payments, Deposits, Expenses, Ledger, Reports, Reminders, Backup, Settings, AppLock)
-├── app/src/test/   # JVM unit & Robolectric audit tests (Accounting, DB/Backup, Demo flows, UI)
-└── docs/           # PRD, Architecture, Accounting Rules, Database Schema, Security & UI Specs
-```
+- **100% Offline & Private:** Your financial records live exclusively on your phone. RentLedger has **no sign-up, no cloud storage, no ads, and no tracking**.
+- **App Lock:** Protect your accounts with a **PIN** and **Fingerprint / Biometric unlock**.
+- **Encrypted Backups:** Export password-protected `.rledger` backup files (AES-256-GCM encryption). Before restoring any backup, RentLedger automatically creates a safety backup of your current data.
+- **Activity History:** Built-in audit log keeps track of important changes, security actions, and backups.
+
+> ⚠️ **Important:** Because RentLedger does not store your data on any online server:
+> - **Back up regularly** and save your `.rledger` file somewhere safe (Google Drive, email to yourself, SD card, or computer).
+> - **Remember your backup password**—if you lose it, encrypted backups cannot be unlocked or recovered.
+> - **Uninstalling the app without a backup will permanently erase your data.**
 
 ---
 
-## 🛠️ Build & Test
+## 🚀 Quick Start Guide
 
-Ensure Android SDK (API 36) and JDK 17+ are configured, then run:
-
-```bash
-# Build debug APK
-./gradlew assembleDebug
-
-# Run local JVM & Robolectric unit tests
-./gradlew :app:testDebugUnitTest
-```
+1. **Launch RentLedger** — Explore the built-in **demo portfolio** to see how everything works, or go to **Settings** to start fresh with a clean ledger.
+2. **Add your property, units, and tenants** with their rent amounts and security deposits.
+3. **Run Monthly Billing** to create rent and utility charges.
+4. **Record payments and expenses** and share PDF receipts directly with tenants.
+5. **Turn on App Lock** and create your **first encrypted backup** from **Settings / Backup**.
 
 ---
 
-## 📚 Documentation & Policies
+## ❓ Frequently Asked Questions
 
-- [Changelog](CHANGELOG.md)
-- [Product Requirements (PRD)](docs/PRD.md)
-- [Architecture Overview](docs/ARCHITECTURE.md)
-- [Accounting Rules](docs/ACCOUNTING_RULES.md)
-- [Database Schema](docs/DATABASE_SCHEMA.md)
-- [Security Policy](SECURITY.md) & [App Security Design](docs/SECURITY_POLICY.md)
-- [Contributing](CONTRIBUTING.md) & [Code of Conduct](CODE_OF_CONDUCT.md)
+**Does RentLedger need an internet connection?**  
+No. Everything works completely offline—adding records, generating vouchers, creating reports, reminders, and backups.
+
+**Is my data uploaded anywhere?**  
+Never. Data only leaves your device when you choose to share a receipt, export a report, or save a backup file.
+
+**How do I move my data to a new phone?**  
+Create an encrypted backup (`.rledger`) on your old phone, copy it to your new phone, install RentLedger, and restore it from **Backup & Restore**.
+
+**Is it free to use?**  
+Yes, RentLedger is open-source and free under the Apache License 2.0.
+
+---
+
+## 💬 Support & Feedback
+
+Found a bug or have a feature suggestion?  
+- Report an issue: [GitHub Issues](https://github.com/tufaful/RentLedger/issues)
+- Review release history: [Changelog](CHANGELOG.md)
+- Security & privacy policy: [SECURITY.md](SECURITY.md)
 
 ---
 
 ## 📜 License
 
-Distributed under the **Apache License 2.0**. See [LICENSE](LICENSE) for more information.
+Licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
 
 Developed with ❤️ by **Tufaful Ambia**.
