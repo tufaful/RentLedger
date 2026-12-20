@@ -71,10 +71,14 @@ data class ReportsUiState(
     val isLoading: Boolean = true,
     val selectedReport: ReportType = ReportType.MONTHLY_RENT,
     val selectedMonth: String = DateUtil.currentYearMonth(),
+    val selectedPropertyId: String? = null,
+    val properties: List<Property> = emptyList(),
     val reportData: TabularReportData = TabularReportData("", "", emptyList(), emptyList()),
     val lastExportedFile: Pair<File, ExportFormat>? = null,
     val statusMessage: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isBengali: Boolean = false,
+    val bengaliNumerals: Boolean = false
 )
 
 class ReportsViewModel(
@@ -91,6 +95,7 @@ class ReportsViewModel(
 
     private val selectedReport = MutableStateFlow(ReportType.MONTHLY_RENT)
     private val selectedMonth = MutableStateFlow(DateUtil.currentYearMonth())
+    private val selectedPropertyId = MutableStateFlow<String?>(null)
     private val lastExportedFile = MutableStateFlow<Pair<File, ExportFormat>?>(null)
     private val statusMessage = MutableStateFlow<String?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
@@ -134,6 +139,7 @@ class ReportsViewModel(
         combinedData,
         selectedReport,
         selectedMonth,
+        selectedPropertyId,
         lastExportedFile,
         statusMessage,
         errorMessage,
@@ -143,48 +149,99 @@ class ReportsViewModel(
         val triple = arr[0] as Triple<BundleA, BundleB, BundleC>
         val type = arr[1] as ReportType
         val month = arr[2] as String
+        val propId = arr[3] as String?
         @Suppress("UNCHECKED_CAST")
-        val exported = arr[3] as Pair<File, ExportFormat>?
-        val status = arr[4] as String?
-        val err = arr[5] as String?
-        val settings = arr[6] as UserSettings
+        val exported = arr[4] as Pair<File, ExportFormat>?
+        val status = arr[5] as String?
+        val err = arr[6] as String?
+        val settings = arr[7] as UserSettings
 
         val isBn = settings.language == AppLanguage.BENGALI
+        val bnDigits = settings.bengaliNumerals
+        val scopedA = if (propId == null) {
+            triple.first
+        } else {
+            val filteredUnits = triple.first.units.filter { it.propertyId == propId }
+            val unitIds = filteredUnits.map { it.id }.toSet()
+            val filteredTenancies = triple.first.tenancies.filter { it.unitId in unitIds }
+            val tenantIds = filteredTenancies.map { it.tenantId }.toSet()
+            triple.first.copy(
+                properties = triple.first.properties.filter { it.id == propId },
+                units = filteredUnits,
+                tenancies = filteredTenancies,
+                tenants = triple.first.tenants.filter { it.id in tenantIds }
+            )
+        }
+        val scopedB = if (propId == null) {
+            triple.second
+        } else {
+            val tenancyIds = scopedA.tenancies.map { it.id }.toSet()
+            triple.second.copy(
+                charges = triple.second.charges.filter { it.propertyId == propId },
+                payments = triple.second.payments.filter { it.tenancyId != null && it.tenancyId in tenancyIds },
+                deposits = triple.second.deposits.filter { it.tenancyId in tenancyIds },
+                expenses = triple.second.expenses.filter { it.propertyId == propId }
+            )
+        }
+        val scopedC = if (propId == null) {
+            triple.third
+        } else {
+            triple.third.copy(
+                entries = triple.third.entries.filter { je -> je.lines.any { it.propertyId == propId } }
+            )
+        }
+
         val tabular = buildReport(
             type = type,
             month = month,
-            a = triple.first,
-            b = triple.second,
-            c = triple.third,
+            a = scopedA,
+            b = scopedB,
+            c = scopedC,
             isBn = isBn,
-            bnDigits = settings.bengaliNumerals
+            bnDigits = bnDigits
         )
         ReportsUiState(
             isLoading = false,
             selectedReport = type,
             selectedMonth = month,
+            selectedPropertyId = propId,
+            properties = triple.first.properties.filter { !it.isArchived },
             reportData = tabular,
             lastExportedFile = exported,
             statusMessage = status,
-            errorMessage = err
+            errorMessage = err,
+            isBengali = isBn,
+            bengaliNumerals = bnDigits
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ReportsUiState())
 
     fun selectReport(type: ReportType) {
-        selectedReport.value = type
+        if (selectedReport.value != type) {
+            lastExportedFile.value = null
+            selectedReport.value = type
+        }
+    }
+
+    fun selectProperty(propertyId: String?) {
+        if (selectedPropertyId.value != propertyId) {
+            lastExportedFile.value = null
+            selectedPropertyId.value = propertyId
+        }
     }
 
     fun previousMonth() {
+        lastExportedFile.value = null
         selectedMonth.value = DateUtil.previousBillingMonth(selectedMonth.value, 1)
     }
 
     fun nextMonth() {
+        lastExportedFile.value = null
         selectedMonth.value = DateUtil.previousBillingMonth(selectedMonth.value, -1)
     }
 
     fun exportReport(format: ExportFormat) {
         val current = uiState.value
-        val isBn = LocalizationHelper.isSystemBengali()
+        val isBn = current.isBengali
         viewModelScope.launch {
             runCatching {
                 val engine = exportEngine ?: error(if (isBn) "রপ্তানি ইঞ্জিন সক্রিয় নয়" else "Export engine unavailable")
@@ -201,6 +258,30 @@ class ReportsViewModel(
                 errorMessage.value = it.message ?: if (isBn) "রপ্তানি ব্যর্থ হয়েছে" else "Export failed"
             }
         }
+    }
+
+    fun saveExportedToUri(context: android.content.Context, targetUri: android.net.Uri) {
+        val current = uiState.value
+        val exported = current.lastExportedFile ?: return
+        val isBn = current.isBengali
+        viewModelScope.launch {
+            runCatching {
+                val engine = exportEngine ?: error(if (isBn) "রপ্তানি ইঞ্জিন সক্রিয় নয়" else "Export engine unavailable")
+                engine.saveFileToUri(exported.first, targetUri)
+            }.onSuccess {
+                statusMessage.value = if (isBn) {
+                    "ফাইল ডিভাইসে সংরক্ষণ করা হয়েছে।"
+                } else {
+                    "Report saved to device."
+                }
+            }.onFailure {
+                errorMessage.value = it.message ?: if (isBn) "সংরক্ষণ ব্যর্থ হয়েছে" else "Failed to save file"
+            }
+        }
+    }
+
+    fun showError(message: String) {
+        errorMessage.value = message
     }
 
     fun clearExportedFile() {
@@ -229,8 +310,8 @@ class ReportsViewModel(
         val yearPrefix = month.take(4)
 
         fun fmtMoney(poisha: Long) = MoneyFormatter.formatBdt(poisha, bengaliNumerals = bnDigits)
-        fun fmtDate(iso: String) = DateUtil.formatDisplayDate(iso, isBengali = isBn)
-        fun fmtMonth(m: String, short: Boolean = false) = DateUtil.formatMonthYear(m, short = short, isBengali = isBn)
+        fun fmtDate(iso: String) = DateUtil.formatDisplayDate(iso, isBengali = isBn, bengaliNumerals = bnDigits)
+        fun fmtMonth(m: String, short: Boolean = false) = DateUtil.formatMonthYear(m, short = short, isBengali = isBn, bengaliNumerals = bnDigits)
         fun fmtNum(n: Int) = LocalizationHelper.toDisplayDigits(n.toString(), bnDigits)
         fun txt(en: String, bn: String) = if (isBn) bn else en
 
@@ -255,7 +336,7 @@ class ReportsViewModel(
                         txt("Property", "প্রপার্টি"),
                         txt("Unit", "ইউনিট"),
                         txt("Tenant", "ভাড়াটিয়া"),
-                        txt("Net Rent", "নীট ভাড়া"),
+                        txt("Net Rent", "নিট ভাড়া"),
                         txt("Paid", "পরিশোধিত"),
                         txt("Due", "বকেয়া"),
                         txt("Status", "অবস্থা")
@@ -290,7 +371,7 @@ class ReportsViewModel(
                     headers = listOf(
                         txt("Month", "মাস"),
                         txt("Charges", "চার্জসমূহ"),
-                        txt("Net Billed", "নীট বিল"),
+                        txt("Net Billed", "নিট বিল"),
                         txt("Collected", "আদায়"),
                         txt("Outstanding", "বকেয়া")
                     ),
@@ -351,14 +432,14 @@ class ReportsViewModel(
                         txt("Billed", "বিলকৃত"),
                         txt("Collected", "আদায়"),
                         txt("Expense", "খরচ"),
-                        txt("Net", "নীট")
+                        txt("Net", "নিট")
                     ),
                     rows = rows,
                     footerSummary = listOf(
                         txt("Total Billed", "মোট বিলকৃত") to fmtMoney(totalBilled),
                         txt("Total Collected", "মোট আদায়") to fmtMoney(totalCollected),
                         txt("Total Expenses", "মোট খরচ") to fmtMoney(totalExp),
-                        txt("Net Cashflow", "নীট নগদ প্রবাহ") to fmtMoney(totalCollected - totalExp)
+                        txt("Net Cashflow", "নিট নগদ প্রবাহ") to fmtMoney(totalCollected - totalExp)
                     )
                 )
             }
@@ -517,7 +598,7 @@ class ReportsViewModel(
                         txt("Unit", "ইউনিট"),
                         txt("Description", "বিবরণ"),
                         txt("Due Date", "বকেয়া তারিখ"),
-                        txt("Net", "নীট"),
+                        txt("Net", "নিট"),
                         txt("Paid", "পরিশোধিত"),
                         txt("Due", "বকেয়া")
                     ),
@@ -619,7 +700,7 @@ class ReportsViewModel(
                         txt("Tenant", "ভাড়াটিয়া"),
                         txt("Type", "ধরন"),
                         txt("Description", "বিবরণ"),
-                        txt("Net", "নীট"),
+                        txt("Net", "নিট"),
                         txt("Due", "বকেয়া")
                     ),
                     rows = rows,
@@ -698,7 +779,7 @@ class ReportsViewModel(
                     footerSummary = listOf(
                         txt("Total Cash In", "মোট নগদ জমা") to fmtMoney(totalIn),
                         txt("Total Cash Out", "মোট নগদ প্রদান") to fmtMoney(totalOut),
-                        txt("Net Cash Balance", "নীট নগদ স্থিতি") to fmtMoney(totalIn - totalOut)
+                        txt("Net Cash Balance", "নিট নগদ স্থিতি") to fmtMoney(totalIn - totalOut)
                     )
                 )
             }
@@ -765,7 +846,7 @@ class ReportsViewModel(
                         txt("Type", "ধরন"),
                         txt("Total Dr", "মোট ডেবিট"),
                         txt("Total Cr", "মোট ক্রেডিট"),
-                        txt("Net Balance", "নীট স্থিতি")
+                        txt("Net Balance", "নিট স্থিতি")
                     ),
                     rows = rows,
                     footerSummary = listOf(
@@ -815,7 +896,7 @@ class ReportsViewModel(
                     footerSummary = listOf(
                         txt("Total Income", "মোট আয়") to fmtMoney(totalIncome),
                         txt("Total Expenses", "মোট খরচ") to fmtMoney(totalExpense),
-                        txt("Net Operating Income", "নীট পরিচালন আয়") to fmtMoney(totalIncome - totalExpense)
+                        txt("Net Operating Income", "নিট পরিচালন আয়") to fmtMoney(totalIncome - totalExpense)
                     )
                 )
             }

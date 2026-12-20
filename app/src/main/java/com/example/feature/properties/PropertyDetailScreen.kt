@@ -1,5 +1,7 @@
 package com.example.feature.properties
 
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +38,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -49,15 +52,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
+import com.example.core.designsystem.AttachmentPreviewDialog
 import com.example.core.designsystem.ConfirmationDialog
+import com.example.core.designsystem.DatePickerField
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.MoneyText
@@ -66,9 +78,6 @@ import com.example.core.designsystem.TaskFlowTopBar
 import com.example.domain.model.Tenant
 import com.example.domain.model.UnitItem
 import com.example.domain.model.UnitStatus
-
-import androidx.compose.ui.res.stringResource
-import com.example.R
 
 @Composable
 fun PropertyDetailScreen(
@@ -82,6 +91,7 @@ fun PropertyDetailScreen(
     onOpenBilling: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isBengali = LocalizationHelper.isCurrentLocaleBengali()
     val summary = state.summaries.firstOrNull { it.property.id == propertyId }
     val property = summary?.property ?: state.archivedProperties.firstOrNull { it.id == propertyId }
     val units = state.allUnits.filter { it.propertyId == propertyId && it.status != UnitStatus.ARCHIVED }
@@ -90,7 +100,9 @@ fun PropertyDetailScreen(
 
     var showEditProperty by remember { mutableStateOf(false) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
+    var previewPhotoUri by remember { mutableStateOf<String?>(null) }
     var editingUnit by remember { mutableStateOf<UnitItem?>(null) }
+    var archiveUnitTarget by remember { mutableStateOf<UnitItem?>(null) }
     var showAddUnit by remember { mutableStateOf(false) }
     var assignUnit by remember { mutableStateOf<UnitItem?>(null) }
 
@@ -108,25 +120,25 @@ fun PropertyDetailScreen(
                 icon = Icons.Filled.MeetingRoom,
                 title = stringResource(R.string.property_not_found),
                 description = stringResource(R.string.no_properties_desc),
-                modifier = Modifier.padding(padding).padding(20.dp)
+                modifier = Modifier.padding(padding).padding(AppSpacing.ScreenHorizontal)
             )
             return@Scaffold
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.errorMessage != null) {
+            if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearError) { Text(stringResource(R.string.dismiss)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
-                    Text(state.errorMessage ?: "")
+                    Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
             }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
             ) {
                 item {
                     LedgerCard {
@@ -135,10 +147,43 @@ fun PropertyDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(LocalizationHelper.propertyTypeLabel(property.propertyType), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                if (property.description.isNotBlank()) {
-                                    Text(property.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!property.imageUri.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = Uri.parse(property.imageUri),
+                                        contentDescription = stringResource(R.string.view_photo),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(MaterialTheme.shapes.small)
+                                            .clickable { previewPhotoUri = property.imageUri }
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        LocalizationHelper.propertyTypeLabel(property.propertyType),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    if (property.description.isNotBlank()) {
+                                        Text(
+                                            property.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (!property.imageUri.isNullOrBlank()) {
+                                        Text(
+                                            text = stringResource(R.string.view_photo),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { previewPhotoUri = property.imageUri }
+                                        )
+                                    }
                                 }
                             }
                             Row {
@@ -181,7 +226,7 @@ fun PropertyDetailScreen(
                             ) {
                                 Icon(Icons.Filled.RequestQuote, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.add_expense))
+                                Text(stringResource(R.string.add_expense), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = onOpenBilling,
@@ -190,7 +235,7 @@ fun PropertyDetailScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.billing_short))
+                                Text(stringResource(R.string.billing_short), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -206,7 +251,8 @@ fun PropertyDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${stringResource(R.string.units_section)} (${units.size})", style = MaterialTheme.typography.titleMedium)
+                        val unitCountLabel = LocalizationHelper.toDisplayDigits(units.size.toString(), bengaliNumerals)
+                        Text("${stringResource(R.string.units_section)} ($unitCountLabel)", style = MaterialTheme.typography.titleMedium)
                         FilledTonalButton(
                             onClick = { showAddUnit = true },
                             shape = MaterialTheme.shapes.small,
@@ -238,6 +284,7 @@ fun PropertyDetailScreen(
                             tenant = tenant,
                             bengaliNumerals = bengaliNumerals,
                             onEdit = { editingUnit = unit },
+                            onArchive = { archiveUnitTarget = unit },
                             onAssignTenant = { assignUnit = unit },
                             onToggleMaintenance = {
                                 val next = if (unit.status == UnitStatus.MAINTENANCE) UnitStatus.VACANT else UnitStatus.MAINTENANCE
@@ -251,13 +298,23 @@ fun PropertyDetailScreen(
         }
     }
 
+    previewPhotoUri?.let { uri ->
+        AttachmentPreviewDialog(
+            title = property?.name ?: stringResource(R.string.view_photo),
+            uriString = uri,
+            onDismiss = { previewPhotoUri = null }
+        )
+    }
+
     if (showEditProperty && property != null) {
         PropertyFormDialog(
             initial = property,
             onDismiss = { showEditProperty = false },
-            onSave = { name, addr, type, desc, img ->
-                viewModel.saveProperty(property.id, name, addr, type, desc, img)
-                showEditProperty = false
+            onSave = { name, addr, type, desc, img, onResult ->
+                viewModel.saveProperty(property.id, name, addr, type, desc, img) { ok, err ->
+                    if (ok) showEditProperty = false
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -276,6 +333,20 @@ fun PropertyDetailScreen(
         )
     }
 
+    archiveUnitTarget?.let { target ->
+        ConfirmationDialog(
+            title = stringResource(R.string.archive_unit_title),
+            message = stringResource(R.string.archive_unit_msg),
+            confirmLabel = stringResource(R.string.archive_action),
+            isDestructive = true,
+            onConfirm = {
+                viewModel.archiveUnit(target.id)
+                archiveUnitTarget = null
+            },
+            onDismiss = { archiveUnitTarget = null }
+        )
+    }
+
     if (showAddUnit || editingUnit != null) {
         UnitFormDialog(
             initial = editingUnit,
@@ -283,7 +354,7 @@ fun PropertyDetailScreen(
                 showAddUnit = false
                 editingUnit = null
             },
-            onSave = { unitNum, floor, area, beds, baths, rentText, notes ->
+            onSave = { unitNum, floor, area, beds, baths, rentText, notes, onResult ->
                 viewModel.saveUnit(
                     id = editingUnit?.id,
                     propertyId = propertyId,
@@ -295,9 +366,13 @@ fun PropertyDetailScreen(
                     rentText = rentText,
                     status = editingUnit?.status ?: UnitStatus.VACANT,
                     notes = notes
-                )
-                showAddUnit = false
-                editingUnit = null
+                ) { ok, err ->
+                    if (ok) {
+                        showAddUnit = false
+                        editingUnit = null
+                    }
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -306,8 +381,10 @@ fun PropertyDetailScreen(
         CreateTenancyDialog(
             unit = targetUnit,
             tenants = state.tenants.filter { !it.isArchived },
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { assignUnit = null },
-            onCreate = { tenantId, startIso, endIso, rentText, depositText, dueDay, agreementNo, notes ->
+            onCreate = { tenantId, startIso, endIso, rentText, depositText, dueDay, agreementNo, notes, onResult ->
                 viewModel.createTenancy(
                     unitId = targetUnit.id,
                     tenantId = tenantId,
@@ -318,8 +395,10 @@ fun PropertyDetailScreen(
                     dueDay = dueDay,
                     agreementNumber = agreementNo,
                     notes = notes
-                )
-                assignUnit = null
+                ) { ok, err ->
+                    if (ok) assignUnit = null
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -331,6 +410,7 @@ private fun UnitItemCard(
     tenant: Tenant?,
     bengaliNumerals: Boolean,
     onEdit: () -> Unit,
+    onArchive: () -> Unit,
     onAssignTenant: () -> Unit,
     onToggleMaintenance: () -> Unit,
     onOpenTenant: () -> Unit
@@ -343,12 +423,13 @@ private fun UnitItemCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.unit_display, unit.unitNumber), style = MaterialTheme.typography.titleMedium)
+                val details = listOfNotNull(
+                    unit.floorNumber.takeIf { it.isNotBlank() }?.let { stringResource(R.string.floor_prefix, it) },
+                    unit.areaSqFt.takeIf { it > 0 }?.let { stringResource(R.string.area_sqft_suffix, it) },
+                    stringResource(R.string.unit_bed_bath, unit.bedrooms, unit.bathrooms)
+                ).joinToString(" • ")
                 Text(
-                    text = listOfNotNull(
-                        unit.floorNumber.takeIf { it.isNotBlank() }?.let { stringResource(R.string.floor_prefix, it) },
-                        unit.areaSqFt.takeIf { it > 0 }?.let { stringResource(R.string.area_sqft_suffix, it) },
-                        stringResource(R.string.unit_bed_bath, unit.bedrooms, unit.bathrooms)
-                    ).joinToString(" • "),
+                    text = LocalizationHelper.toDisplayDigits(details, bengaliNumerals),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -373,21 +454,38 @@ private fun UnitItemCard(
                 Text(stringResource(R.string.base_rent), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 MoneyText(MoneyFormatter.formatBdt(unit.defaultRentPoisha, bengaliNumerals = bengaliNumerals))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_unit_${unit.id}")) {
                     Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_unit))
+                }
+                if (unit.status != UnitStatus.OCCUPIED) {
+                    IconButton(onClick = onArchive, modifier = Modifier.testTag("archive_unit_${unit.id}")) {
+                        Icon(
+                            Icons.Filled.Archive,
+                            contentDescription = stringResource(R.string.archive_unit),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 when (unit.status) {
                     UnitStatus.OCCUPIED -> {
                         if (tenant != null) {
-                            OutlinedButton(onClick = onOpenTenant, shape = MaterialTheme.shapes.small) {
-                                Text(tenant.fullName.substringBefore(" "))
+                            OutlinedButton(
+                                onClick = onOpenTenant,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.widthIn(max = 140.dp)
+                            ) {
+                                Text(
+                                    text = tenant.fullName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
                     UnitStatus.VACANT -> {
                         OutlinedButton(onClick = onToggleMaintenance, shape = MaterialTheme.shapes.small) {
-                            Text(stringResource(R.string.maintenance_short))
+                            Text(stringResource(R.string.maintenance_short), maxLines = 1)
                         }
                         Button(
                             onClick = onAssignTenant,
@@ -396,12 +494,12 @@ private fun UnitItemCard(
                         ) {
                             Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.assign_short))
+                            Text(stringResource(R.string.assign_short), maxLines = 1)
                         }
                     }
                     UnitStatus.MAINTENANCE -> {
                         Button(onClick = onToggleMaintenance, shape = MaterialTheme.shapes.small) {
-                            Text(stringResource(R.string.mark_vacant))
+                            Text(stringResource(R.string.mark_vacant), maxLines = 1)
                         }
                     }
                     UnitStatus.ARCHIVED -> Unit
@@ -415,7 +513,16 @@ private fun UnitItemCard(
 private fun UnitFormDialog(
     initial: UnitItem?,
     onDismiss: () -> Unit,
-    onSave: (unitNumber: String, floor: String, areaSqFt: Int, beds: Int, baths: Int, rentText: String, notes: String) -> Unit
+    onSave: (
+        unitNumber: String,
+        floor: String,
+        areaSqFt: Int,
+        beds: Int,
+        baths: Int,
+        rentText: String,
+        notes: String,
+        onResult: (Boolean, String?) -> Unit
+    ) -> Unit
 ) {
     var unitNumber by remember { mutableStateOf(initial?.unitNumber ?: "") }
     var floor by remember { mutableStateOf(initial?.floorNumber ?: "") }
@@ -424,6 +531,7 @@ private fun UnitFormDialog(
     var baths by remember { mutableStateOf(initial?.bathrooms?.toString() ?: "2") }
     var rentText by remember { mutableStateOf(initial?.let { MoneyFormatter.formatAmountOnly(it.defaultRentPoisha) } ?: "") }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -437,14 +545,14 @@ private fun UnitFormDialog(
             ) {
                 OutlinedTextField(
                     value = unitNumber,
-                    onValueChange = { unitNumber = it },
+                    onValueChange = { unitNumber = it; inlineError = null },
                     label = { Text(stringResource(R.string.unit_number_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("unit_number_input")
                 )
                 OutlinedTextField(
                     value = rentText,
-                    onValueChange = { rentText = it },
+                    onValueChange = { rentText = it; inlineError = null },
                     label = { Text(stringResource(R.string.default_rent_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -491,6 +599,13 @@ private fun UnitFormDialog(
                     label = { Text(stringResource(R.string.notes_label)) },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (inlineError != null) {
+                    Text(
+                        text = inlineError ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         confirmButton = {
@@ -504,7 +619,9 @@ private fun UnitFormDialog(
                         MoneyFormatter.toAsciiDigits(baths.trim()).toIntOrNull() ?: 0,
                         rentText,
                         notes
-                    )
+                    ) { ok, err ->
+                        if (!ok) inlineError = err
+                    }
                 },
                 enabled = unitNumber.isNotBlank() && rentText.isNotBlank(),
                 modifier = Modifier.testTag("save_unit_button")
@@ -523,6 +640,8 @@ private fun UnitFormDialog(
 private fun CreateTenancyDialog(
     unit: UnitItem,
     tenants: List<Tenant>,
+    isBengali: Boolean,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
     onCreate: (
         tenantId: String,
@@ -532,7 +651,8 @@ private fun CreateTenancyDialog(
         depositText: String,
         dueDay: Int,
         agreementNo: String?,
-        notes: String
+        notes: String,
+        onResult: (Boolean, String?) -> Unit
     ) -> Unit
 ) {
     var selectedTenant by remember { mutableStateOf(tenants.firstOrNull()) }
@@ -544,6 +664,7 @@ private fun CreateTenancyDialog(
     var dueDayText by remember { mutableStateOf("5") }
     var agreementNo by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -568,7 +689,7 @@ private fun CreateTenancyDialog(
                             readOnly = true,
                             label = { Text(stringResource(R.string.tenant_required)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                         )
                         ExposedDropdownMenu(
                             expanded = dropdownExpanded,
@@ -587,7 +708,7 @@ private fun CreateTenancyDialog(
                     }
                     OutlinedTextField(
                         value = rentText,
-                        onValueChange = { rentText = it },
+                        onValueChange = { rentText = it; inlineError = null },
                         label = { Text(stringResource(R.string.monthly_rent_required)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -595,19 +716,20 @@ private fun CreateTenancyDialog(
                     )
                     OutlinedTextField(
                         value = depositText,
-                        onValueChange = { depositText = it },
+                        onValueChange = { depositText = it; inlineError = null },
                         label = { Text(stringResource(R.string.required_deposit_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = startDateIso,
-                            onValueChange = { startDateIso = it },
-                            label = { Text(stringResource(R.string.start_short_label)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1.2f)
+                        DatePickerField(
+                            label = stringResource(R.string.start_short_label),
+                            valueIso = startDateIso,
+                            onDateSelected = { startDateIso = it; inlineError = null },
+                            isBengali = isBengali,
+                            bengaliNumerals = bengaliNumerals,
+                            modifier = Modifier.weight(1.3f)
                         )
                         OutlinedTextField(
                             value = dueDayText,
@@ -615,14 +737,16 @@ private fun CreateTenancyDialog(
                             label = { Text(stringResource(R.string.due_day_short)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
-                            modifier = Modifier.weight(0.8f)
+                            modifier = Modifier.weight(0.7f)
                         )
                     }
-                    OutlinedTextField(
-                        value = endDateIso,
-                        onValueChange = { endDateIso = it },
-                        label = { Text(stringResource(R.string.end_date_optional_label)) },
-                        singleLine = true,
+                    DatePickerField(
+                        label = stringResource(R.string.end_date_optional_label),
+                        valueIso = endDateIso,
+                        onDateSelected = { endDateIso = it; inlineError = null },
+                        isBengali = isBengali,
+                        bengaliNumerals = bengaliNumerals,
+                        allowBlank = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -638,6 +762,13 @@ private fun CreateTenancyDialog(
                         label = { Text(stringResource(R.string.agreement_terms_label)) },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (inlineError != null) {
+                        Text(
+                            text = inlineError ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         },
@@ -655,12 +786,12 @@ private fun CreateTenancyDialog(
                                 (MoneyFormatter.toAsciiDigits(dueDayText.trim()).toIntOrNull() ?: 5).coerceIn(1, 28),
                                 agreementNo.ifBlank { null },
                                 notes
-                            )
+                            ) { ok, err ->
+                                if (!ok) inlineError = err
+                            }
                         }
                     },
-                    enabled = selectedTenant != null &&
-                        DateUtil.isValidIsoDate(startDateIso) &&
-                        (endDateIso.isBlank() || DateUtil.isValidIsoDate(endDateIso)),
+                    enabled = selectedTenant != null && DateUtil.isValidIsoDate(startDateIso),
                     modifier = Modifier.testTag("confirm_create_tenancy")
                 ) {
                     Text(stringResource(R.string.start_tenancy))

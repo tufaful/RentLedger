@@ -1,5 +1,8 @@
 package com.example.feature.tenants
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,18 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddHome
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -47,23 +55,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
+import com.example.core.designsystem.AttachmentPreviewDialog
 import com.example.core.designsystem.ConfirmationDialog
+import com.example.core.designsystem.DatePickerField
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
 import com.example.domain.model.ChargeStatus
+import com.example.domain.model.JournalEntryWithLines
 import com.example.domain.model.Property
 import com.example.domain.model.Tenancy
 import com.example.domain.model.TenancyStatus
@@ -81,6 +98,10 @@ fun TenantDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val postedEntryId by viewModel.lastPostedJournalEntryId.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val isBengali = LocalizationHelper.isCurrentLocaleBengali()
+    val datePattern = LocalDatePattern.current
+
     LaunchedEffect(postedEntryId) {
         postedEntryId?.let { id ->
             onInspectTransaction(id)
@@ -96,13 +117,20 @@ fun TenantDetailScreen(
     val propsById = state.properties.associateBy { it.id }
     val vacantUnits = state.units.filter { it.status == UnitStatus.VACANT }
     val tenantCharges = state.charges.filter { it.tenantId == tenantId && it.status != ChargeStatus.REVERSED }
+    val tenantChargeIds = remember(tenantCharges) { tenantCharges.map { it.id }.toSet() }
+    val tenantAdvanceApps = remember(state.activeAdvanceEntries, tenantChargeIds) {
+        state.activeAdvanceEntries.filter { it.entry.sourceId in tenantChargeIds }
+    }
     val tenantPayments = state.payments.filter { it.tenantId == tenantId }
 
     var showEditTenant by remember { mutableStateOf(false) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showAssignUnitDialog by remember { mutableStateOf(false) }
+    var previewPhotoUri by remember { mutableStateOf<String?>(null) }
+    var editTenancyTarget by remember { mutableStateOf<Tenancy?>(null) }
     var reviseTenancy by remember { mutableStateOf<Tenancy?>(null) }
     var endTenancyTarget by remember { mutableStateOf<Tenancy?>(null) }
+    var reverseAdvanceTarget by remember { mutableStateOf<JournalEntryWithLines?>(null) }
 
     Scaffold(
         topBar = {
@@ -113,12 +141,12 @@ fun TenantDetailScreen(
             )
         }
     ) { padding ->
-        if (tenant == null || summary == null) {
+        if (summary == null || tenant == null) {
             EmptyStateView(
                 icon = Icons.Filled.Person,
                 title = stringResource(R.string.tenant_not_found),
                 description = stringResource(R.string.no_tenants_found_desc),
-                modifier = Modifier.padding(padding).padding(20.dp)
+                modifier = Modifier.padding(padding).padding(AppSpacing.ScreenHorizontal)
             )
             return@Scaffold
         }
@@ -127,7 +155,7 @@ fun TenantDetailScreen(
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
@@ -135,8 +163,8 @@ fun TenantDetailScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
             ) {
                 item {
                     LedgerCard {
@@ -145,13 +173,54 @@ fun TenantDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.financial_statement), style = MaterialTheme.typography.titleMedium)
-                                if (tenant.address.isNotBlank()) {
-                                    Text(tenant.address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!tenant.photoUri.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = Uri.parse(tenant.photoUri),
+                                        contentDescription = stringResource(R.string.view_photo),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable { previewPhotoUri = tenant.photoUri }
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.financial_statement), style = MaterialTheme.typography.titleMedium)
+                                    if (tenant.address.isNotBlank()) {
+                                        Text(tenant.address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (!tenant.photoUri.isNullOrBlank()) {
+                                        Text(
+                                            text = stringResource(R.string.view_photo),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { previewPhotoUri = tenant.photoUri }
+                                        )
+                                    }
                                 }
                             }
                             Row {
+                                if (tenant.mobileNumber.isNotBlank()) {
+                                    IconButton(onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${tenant.mobileNumber.trim()}")))
+                                        }
+                                    }) {
+                                        Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.call_tenant), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    IconButton(onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${tenant.mobileNumber.trim()}")))
+                                        }
+                                    }) {
+                                        Icon(Icons.Filled.Sms, contentDescription = stringResource(R.string.sms_tenant), tint = MaterialTheme.colorScheme.secondary)
+                                    }
+                                }
                                 IconButton(onClick = { showEditTenant = true }) {
                                     Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
                                 }
@@ -200,7 +269,8 @@ fun TenantDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${stringResource(R.string.tenancy_history)} (${tenancies.size})", style = MaterialTheme.typography.titleMedium)
+                        val countLabel = LocalizationHelper.toDisplayDigits(tenancies.size.toString(), bengaliNumerals)
+                        Text("${stringResource(R.string.tenancy_history)} ($countLabel)", style = MaterialTheme.typography.titleMedium)
                         if (!hasActiveTenancy) {
                             FilledTonalButton(
                                 onClick = { showAssignUnitDialog = true },
@@ -228,13 +298,16 @@ fun TenantDetailScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.unit_display, unit?.unitNumber ?: tenancy.unitId), style = MaterialTheme.typography.titleSmall)
+                                val datesRaw = stringResource(
+                                    R.string.tenancy_dates_due,
+                                    DateUtil.formatDisplayDate(tenancy.startDateIso, pattern = datePattern, isBengali = isBengali, bengaliNumerals = bengaliNumerals),
+                                    tenancy.endDateIso?.let {
+                                        DateUtil.formatDisplayDate(it, pattern = datePattern, isBengali = isBengali, bengaliNumerals = bengaliNumerals)
+                                    } ?: stringResource(R.string.ongoing_label),
+                                    tenancy.dueDay
+                                )
                                 Text(
-                                    text = stringResource(
-                                        R.string.tenancy_dates_due,
-                                        DateUtil.formatDisplayDate(tenancy.startDateIso),
-                                        tenancy.endDateIso?.let { DateUtil.formatDisplayDate(it) } ?: stringResource(R.string.ongoing_label),
-                                        tenancy.dueDay
-                                    ),
+                                    text = LocalizationHelper.toDisplayDigits(datesRaw, bengaliNumerals),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -246,42 +319,53 @@ fun TenantDetailScreen(
                             )
                         }
                         Spacer(Modifier.height(8.dp))
+                        val rentTermsRaw = stringResource(
+                            R.string.current_rent_terms,
+                            MoneyFormatter.formatBdt(currentRent, bengaliNumerals = bengaliNumerals),
+                            rentTerms.size
+                        )
                         Text(
-                            text = stringResource(
-                                R.string.current_rent_terms,
-                                MoneyFormatter.formatBdt(currentRent, bengaliNumerals = bengaliNumerals),
-                                rentTerms.size
-                            ),
+                            text = LocalizationHelper.toDisplayDigits(rentTermsRaw, bengaliNumerals),
                             style = MaterialTheme.typography.bodySmall
                         )
                         if (tenancy.status == TenancyStatus.ACTIVE) {
                             Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { editTenancyTarget = tenancy },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(stringResource(R.string.edit_tenancy), maxLines = 1)
+                                }
                                 OutlinedButton(
                                     onClick = { reviseTenancy = tenancy },
                                     shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(stringResource(R.string.revise_rent))
+                                    Text(stringResource(R.string.revise_rent), maxLines = 1)
                                 }
-                                OutlinedButton(
-                                    onClick = { endTenancyTarget = tenancy },
-                                    shape = MaterialTheme.shapes.small,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(stringResource(R.string.end_tenancy))
-                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = { endTenancyTarget = tenancy },
+                                shape = MaterialTheme.shapes.small,
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.end_tenancy))
                             }
                         }
                     }
                 }
 
                 item {
-                    Text("${stringResource(R.string.charges_statement)} (${tenantCharges.size})", style = MaterialTheme.typography.titleMedium)
+                    val countLabel = LocalizationHelper.toDisplayDigits(tenantCharges.size.toString(), bengaliNumerals)
+                    Text("${stringResource(R.string.charges_statement)} ($countLabel)", style = MaterialTheme.typography.titleMedium)
                 }
 
                 items(tenantCharges, key = { it.id }) { ch ->
+                    val linkedAdvApps = tenantAdvanceApps.filter { it.entry.sourceId == ch.id }
                     LedgerCard(
                         onClick = { onInspectTransaction(ch.journalEntryId) },
                         modifier = Modifier.testTag("tenant_charge_${ch.id}")
@@ -296,7 +380,7 @@ fun TenantDetailScreen(
                                 Text(
                                     text = stringResource(
                                         R.string.charge_due_paid,
-                                        DateUtil.formatDisplayDate(ch.dueDateIso),
+                                        DateUtil.formatDisplayDate(ch.dueDateIso, pattern = datePattern, isBengali = isBengali, bengaliNumerals = bengaliNumerals),
                                         MoneyFormatter.formatBdt(ch.paidAmountPoisha, bengaliNumerals = bengaliNumerals)
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
@@ -320,7 +404,17 @@ fun TenantDetailScreen(
                                 onClick = { viewModel.applyAdvanceToCharge(tenantId, ch.id, applyAmt) },
                                 shape = MaterialTheme.shapes.small
                             ) {
-                                Text("${stringResource(R.string.apply_advance)} (${MoneyFormatter.formatBdt(applyAmt)})")
+                                Text("${stringResource(R.string.apply_advance)} (${MoneyFormatter.formatBdt(applyAmt, bengaliNumerals = bengaliNumerals)})")
+                            }
+                        }
+                        linkedAdvApps.forEach { advEntry ->
+                            val amt = advEntry.lines.sumOf { it.debitPoisha }
+                            Spacer(Modifier.height(6.dp))
+                            TextButton(
+                                onClick = { reverseAdvanceTarget = advEntry },
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Text("${stringResource(R.string.reverse_advance_action)} (${MoneyFormatter.formatBdt(amt, bengaliNumerals = bengaliNumerals)})")
                             }
                         }
                     }
@@ -328,8 +422,9 @@ fun TenantDetailScreen(
 
                 if (tenantPayments.isNotEmpty()) {
                     item {
+                        val countLabel = LocalizationHelper.toDisplayDigits(tenantPayments.size.toString(), bengaliNumerals)
                         Text(
-                            text = "${stringResource(R.string.payment_history)} (${tenantPayments.size})",
+                            text = "${stringResource(R.string.payment_history)} ($countLabel)",
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -344,15 +439,14 @@ fun TenantDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    val isBn = LocalizationHelper.isCurrentLocaleBengali()
                                     val localizedStatus = if (pay.status == "REVERSED") {
                                         stringResource(R.string.status_reversed)
                                     } else {
                                         stringResource(R.string.status_posted)
                                     }
-                                    Text("${pay.receiptNumber} • ${LocalizationHelper.paymentMethodLabel(pay.paymentMethodCode, isBn)}", style = MaterialTheme.typography.titleSmall)
+                                    Text("${pay.receiptNumber} • ${LocalizationHelper.paymentMethodLabel(pay.paymentMethodCode, isBengali)}", style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        text = "${DateUtil.formatDisplayDate(pay.transactionDateIso)} • $localizedStatus",
+                                        text = "${DateUtil.formatDisplayDate(pay.transactionDateIso, pattern = datePattern, isBengali = isBengali, bengaliNumerals = bengaliNumerals)} • $localizedStatus",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -373,13 +467,25 @@ fun TenantDetailScreen(
         }
     }
 
+    previewPhotoUri?.let { uri ->
+        if (tenant != null) {
+            AttachmentPreviewDialog(
+                title = tenant.fullName,
+                uriString = uri,
+                onDismiss = { previewPhotoUri = null }
+            )
+        }
+    }
+
     if (showEditTenant && tenant != null) {
         TenantFormDialog(
             initial = tenant,
             onDismiss = { showEditTenant = false },
-            onSave = { name, mobile, addr, photo, idType, idNum, emName, emPhone, notes ->
-                viewModel.saveTenant(tenant.id, name, mobile, addr, photo, idType, idNum, emName, emPhone, notes)
-                showEditTenant = false
+            onSave = { name, mobile, addr, photo, idType, idNum, emName, emPhone, notes, onResult ->
+                viewModel.saveTenant(tenant.id, name, mobile, addr, photo, idType, idNum, emName, emPhone, notes) { ok, err ->
+                    if (ok) showEditTenant = false
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -398,11 +504,115 @@ fun TenantDetailScreen(
         )
     }
 
+    editTenancyTarget?.let { target ->
+        var endDate by remember { mutableStateOf(target.endDateIso ?: "") }
+        var dueDay by remember { mutableStateOf(target.dueDay.toString()) }
+        var agreementNo by remember { mutableStateOf(target.agreementNumber ?: "") }
+        var notes by remember { mutableStateOf(target.agreementNotes) }
+        var inlineError by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { editTenancyTarget = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            title = { Text(stringResource(R.string.edit_tenancy)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DatePickerField(
+                        label = stringResource(R.string.end_date_optional_label),
+                        valueIso = endDate,
+                        onDateSelected = { endDate = it; inlineError = null },
+                        isBengali = isBengali,
+                        bengaliNumerals = bengaliNumerals,
+                        allowBlank = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = dueDay,
+                        onValueChange = { dueDay = it },
+                        label = { Text(stringResource(R.string.due_day_short)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = agreementNo,
+                        onValueChange = { agreementNo = it },
+                        label = { Text(stringResource(R.string.agreement_ref_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text(stringResource(R.string.agreement_terms_label)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (inlineError != null) {
+                        Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val dayInt = (MoneyFormatter.toAsciiDigits(dueDay.trim()).toIntOrNull() ?: target.dueDay).coerceIn(1, 28)
+                    viewModel.updateTenancyDetails(target.id, endDate.ifBlank { null }, dayInt, agreementNo, notes) { ok, err ->
+                        if (ok) editTenancyTarget = null else inlineError = err
+                    }
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editTenancyTarget = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    reverseAdvanceTarget?.let { advEntry ->
+        var reason by remember { mutableStateOf("") }
+        var inlineError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { reverseAdvanceTarget = null },
+            title = { Text(stringResource(R.string.reverse_advance_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.reverse_advance_msg), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it; inlineError = null },
+                        label = { Text(stringResource(R.string.reversal_reason_label)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (inlineError != null) {
+                        Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.reverseAdvanceApplication(advEntry.entry.id, reason.ifBlank { "Correction" }) { ok, err ->
+                            if (ok) reverseAdvanceTarget = null else inlineError = err
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.reverse_advance_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { reverseAdvanceTarget = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     reviseTenancy?.let { target ->
         var newRent by remember { mutableStateOf("") }
         var effectiveDate by remember { mutableStateOf(DateUtil.todayIso()) }
         val defaultReason = stringResource(R.string.annual_rent_adjustment)
         var reason by remember { mutableStateOf(defaultReason) }
+        var inlineError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { reviseTenancy = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -417,17 +627,18 @@ fun TenantDetailScreen(
                     )
                     OutlinedTextField(
                         value = newRent,
-                        onValueChange = { newRent = it },
+                        onValueChange = { newRent = it; inlineError = null },
                         label = { Text(stringResource(R.string.new_monthly_rent_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = effectiveDate,
-                        onValueChange = { effectiveDate = it },
-                        label = { Text(stringResource(R.string.effective_date_label)) },
-                        singleLine = true,
+                    DatePickerField(
+                        label = stringResource(R.string.effective_date_label),
+                        valueIso = effectiveDate,
+                        onDateSelected = { effectiveDate = it; inlineError = null },
+                        isBengali = isBengali,
+                        bengaliNumerals = bengaliNumerals,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -437,13 +648,17 @@ fun TenantDetailScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (inlineError != null) {
+                        Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.addRentRevision(target.id, newRent, effectiveDate, reason)
-                        reviseTenancy = null
+                        viewModel.addRentRevision(target.id, newRent, effectiveDate, reason) { ok, err ->
+                            if (ok) reviseTenancy = null else inlineError = err
+                        }
                     },
                     enabled = newRent.isNotBlank() && DateUtil.isValidIsoDate(effectiveDate)
                 ) {
@@ -459,6 +674,7 @@ fun TenantDetailScreen(
     endTenancyTarget?.let { target ->
         var endDate by remember { mutableStateOf(DateUtil.todayIso()) }
         var reason by remember { mutableStateOf("") }
+        var inlineError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { endTenancyTarget = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -466,11 +682,12 @@ fun TenantDetailScreen(
             title = { Text(stringResource(R.string.end_terminate_tenancy_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = endDate,
-                        onValueChange = { endDate = it },
-                        label = { Text(stringResource(R.string.end_date_label)) },
-                        singleLine = true,
+                    DatePickerField(
+                        label = stringResource(R.string.end_date_label),
+                        valueIso = endDate,
+                        onDateSelected = { endDate = it; inlineError = null },
+                        isBengali = isBengali,
+                        bengaliNumerals = bengaliNumerals,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -479,13 +696,17 @@ fun TenantDetailScreen(
                         label = { Text(stringResource(R.string.reason_settlement_notes)) },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (inlineError != null) {
+                        Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.endTenancy(target.id, endDate, terminate = true, reason = reason)
-                        endTenancyTarget = null
+                        viewModel.endTenancy(target.id, endDate, terminate = true, reason = reason) { ok, err ->
+                            if (ok) endTenancyTarget = null else inlineError = err
+                        }
                     },
                     enabled = DateUtil.isValidIsoDate(endDate),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -496,8 +717,9 @@ fun TenantDetailScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        viewModel.endTenancy(target.id, endDate, terminate = false, reason = reason)
-                        endTenancyTarget = null
+                        viewModel.endTenancy(target.id, endDate, terminate = false, reason = reason) { ok, err ->
+                            if (ok) endTenancyTarget = null else inlineError = err
+                        }
                     },
                     enabled = DateUtil.isValidIsoDate(endDate)
                 ) {
@@ -511,8 +733,10 @@ fun TenantDetailScreen(
         AssignVacantUnitDialog(
             vacantUnits = vacantUnits,
             propsById = propsById,
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showAssignUnitDialog = false },
-            onAssign = { unitId, startIso, rentText, depositText, dueDay, agreementNo, notes ->
+            onAssign = { unitId, startIso, rentText, depositText, dueDay, agreementNo, notes, onResult ->
                 viewModel.assignTenantToUnit(
                     unitId = unitId,
                     tenantId = tenantId,
@@ -522,8 +746,10 @@ fun TenantDetailScreen(
                     dueDay = dueDay,
                     agreementNo = agreementNo,
                     notes = notes
-                )
-                showAssignUnitDialog = false
+                ) { ok, err ->
+                    if (ok) showAssignUnitDialog = false
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -534,8 +760,19 @@ fun TenantDetailScreen(
 private fun AssignVacantUnitDialog(
     vacantUnits: List<UnitItem>,
     propsById: Map<String, Property>,
+    isBengali: Boolean,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
-    onAssign: (unitId: String, startIso: String, rentText: String, depositText: String, dueDay: Int, agreementNo: String?, notes: String) -> Unit
+    onAssign: (
+        unitId: String,
+        startIso: String,
+        rentText: String,
+        depositText: String,
+        dueDay: Int,
+        agreementNo: String?,
+        notes: String,
+        onResult: (Boolean, String?) -> Unit
+    ) -> Unit
 ) {
     var selectedUnit by remember { mutableStateOf(vacantUnits.firstOrNull()) }
     var unitMenuOpen by remember { mutableStateOf(false) }
@@ -545,6 +782,7 @@ private fun AssignVacantUnitDialog(
     var dueDayText by remember { mutableStateOf("5") }
     var agreementNo by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -570,13 +808,15 @@ private fun AssignVacantUnitDialog(
                             readOnly = true,
                             label = { Text(stringResource(R.string.vacant_unit_required)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitMenuOpen) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                         )
                         ExposedDropdownMenu(expanded = unitMenuOpen, onDismissRequest = { unitMenuOpen = false }) {
                             vacantUnits.forEach { u ->
                                 val pName = propsById[u.propertyId]?.name ?: propFallback
                                 DropdownMenuItem(
-                                    text = { Text("$pName • ${stringResource(R.string.unit_display, u.unitNumber)} (${MoneyFormatter.formatBdt(u.defaultRentPoisha)})") },
+                                    text = {
+                                        Text("$pName • ${stringResource(R.string.unit_display, u.unitNumber)} (${MoneyFormatter.formatBdt(u.defaultRentPoisha, bengaliNumerals = bengaliNumerals)})")
+                                    },
                                     onClick = {
                                         selectedUnit = u
                                         rentText = MoneyFormatter.formatAmountOnly(u.defaultRentPoisha)
@@ -589,7 +829,7 @@ private fun AssignVacantUnitDialog(
                     }
                     OutlinedTextField(
                         value = rentText,
-                        onValueChange = { rentText = it },
+                        onValueChange = { rentText = it; inlineError = null },
                         label = { Text(stringResource(R.string.monthly_rent_required)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -597,19 +837,20 @@ private fun AssignVacantUnitDialog(
                     )
                     OutlinedTextField(
                         value = depositText,
-                        onValueChange = { depositText = it },
+                        onValueChange = { depositText = it; inlineError = null },
                         label = { Text(stringResource(R.string.required_deposit_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = startDateIso,
-                            onValueChange = { startDateIso = it },
-                            label = { Text(stringResource(R.string.start_short_label)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1.2f)
+                        DatePickerField(
+                            label = stringResource(R.string.start_short_label),
+                            valueIso = startDateIso,
+                            onDateSelected = { startDateIso = it; inlineError = null },
+                            isBengali = isBengali,
+                            bengaliNumerals = bengaliNumerals,
+                            modifier = Modifier.weight(1.3f)
                         )
                         OutlinedTextField(
                             value = dueDayText,
@@ -617,7 +858,7 @@ private fun AssignVacantUnitDialog(
                             label = { Text(stringResource(R.string.due_day_short)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
-                            modifier = Modifier.weight(0.8f)
+                            modifier = Modifier.weight(0.7f)
                         )
                     }
                     OutlinedTextField(
@@ -633,6 +874,9 @@ private fun AssignVacantUnitDialog(
                         label = { Text(stringResource(R.string.agreement_terms_label)) },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (inlineError != null) {
+                        Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         },
@@ -649,7 +893,9 @@ private fun AssignVacantUnitDialog(
                                 (MoneyFormatter.toAsciiDigits(dueDayText.trim()).toIntOrNull() ?: 5).coerceIn(1, 28),
                                 agreementNo,
                                 notes
-                            )
+                            ) { ok, err ->
+                                if (!ok) inlineError = err
+                            }
                         }
                     },
                     enabled = selectedUnit != null && DateUtil.isValidIsoDate(startDateIso),

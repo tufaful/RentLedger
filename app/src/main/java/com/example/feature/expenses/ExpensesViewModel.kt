@@ -45,6 +45,17 @@ class ExpensesViewModel(
     private val errorMessage = MutableStateFlow<String?>(null)
     private val _lastPostedJournalEntryId = MutableStateFlow<String?>(null)
     val lastPostedJournalEntryId: StateFlow<String?> = _lastPostedJournalEntryId
+    private var isBengali: Boolean = false
+    private var bengaliNumerals: Boolean = false
+
+    fun setLanguagePrefs(isBengali: Boolean, bengaliNumerals: Boolean) {
+        this.isBengali = isBengali
+        this.bengaliNumerals = bengaliNumerals
+    }
+
+    fun showError(message: String) {
+        errorMessage.value = message
+    }
 
     private val dataFlow = combine(
         expenseRepository.observeAllExpenses(),
@@ -100,25 +111,32 @@ class ExpensesViewModel(
         dateIso: String,
         receiptUri: String?,
         notes: String,
-        postImmediately: Boolean
+        postImmediately: Boolean,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         viewModelScope.launch {
             val poisha = MoneyFormatter.parseBdtToPoisha(amountText)
             if (poisha == null || poisha <= 0L) {
-                errorMessage.value = LocalizationHelper.localizedMsg(
+                val msg = LocalizationHelper.localizedMsg(
                     "Enter a valid positive BDT amount",
-                    "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন"
+                    "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন",
+                    isBengali
                 )
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             val normalizedDateIso = if (dateIso.isBlank()) {
                 DateUtil.todayIso()
             } else {
                 DateUtil.normalizeIsoDateOrNull(dateIso) ?: run {
-                    errorMessage.value = LocalizationHelper.localizedMsg(
+                    val msg = LocalizationHelper.localizedMsg(
                         "Enter a valid date (YYYY-MM-DD)",
-                        "সঠিক তারিখ লিখুন (YYYY-MM-DD)"
+                        "সঠিক তারিখ লিখুন (YYYY-MM-DD)",
+                        isBengali
                     )
+                    errorMessage.value = msg
+                    onResult(false, msg)
                     return@launch
                 }
             }
@@ -145,12 +163,15 @@ class ExpensesViewModel(
                     _lastPostedJournalEntryId.value = posted.journalEntryId
                 }
                 statusMessage.value = if (postImmediately) {
-                    LocalizationHelper.localizedMsg("Expense posted to ledger.", "খরচটি খতিয়ানে পোস্ট হয়েছে।")
+                    LocalizationHelper.localizedMsg("Expense posted to ledger.", "খরচটি খতিয়ানে পোস্ট হয়েছে।", isBengali)
                 } else {
-                    LocalizationHelper.localizedMsg("Expense draft saved.", "খরচের খসড়া সংরক্ষিত হয়েছে।")
+                    LocalizationHelper.localizedMsg("Expense draft saved.", "খরচের খসড়া সংরক্ষিত হয়েছে।", isBengali)
                 }
+                onResult(true, null)
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to save expense", "খরচ সংরক্ষণ করা যায়নি")
+                val msg = it.message ?: LocalizationHelper.localizedMsg("Failed to save expense", "খরচ সংরক্ষণ করা যায়নি", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
             }
         }
     }
@@ -163,25 +184,33 @@ class ExpensesViewModel(
                 if (posted.journalEntryId != null) {
                     _lastPostedJournalEntryId.value = posted.journalEntryId
                 }
-                statusMessage.value = LocalizationHelper.localizedMsg("Expense posted to ledger.", "খরচটি খতিয়ানে পোস্ট হয়েছে।")
+                statusMessage.value = LocalizationHelper.localizedMsg("Expense posted to ledger.", "খরচটি খতিয়ানে পোস্ট হয়েছে।", isBengali)
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to post expense", "খরচ পোস্ট করা যায়নি")
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to post expense", "খরচ পোস্ট করা যায়নি", isBengali)
             }
         }
     }
 
     fun reverseExpense(expenseId: String, reason: String) {
         viewModelScope.launch {
+            val safeReason = reason.trim().ifBlank {
+                LocalizationHelper.localizedMsg(
+                    "Owner correction reversal",
+                    "মালিকের সংশোধনী রিভার্সাল",
+                    isBengali
+                )
+            }
             runCatching {
-                expenseRepository.reverseExpense(expenseId, reason)
+                expenseRepository.reverseExpense(expenseId, safeReason)
             }.onSuccess { reversalEntryId ->
                 _lastPostedJournalEntryId.value = reversalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Expense reversed via offsetting journal entry.",
-                    "সংশোধনী জার্নালের মাধ্যমে খরচ রিভার্স হয়েছে।"
+                    "সংশোধনী জার্নালের মাধ্যমে খরচ রিভার্স হয়েছে।",
+                    isBengali
                 )
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to reverse expense", "খরচ রিভার্স করা যায়নি")
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to reverse expense", "খরচ রিভার্স করা যায়নি", isBengali)
             }
         }
     }

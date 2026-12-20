@@ -22,8 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddHome
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Domain
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,11 +45,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,15 +62,20 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
+import com.example.core.storage.AttachmentStorage
 import com.example.domain.model.Property
 import com.example.domain.model.PropertyFinancialSummary
 import com.example.domain.model.UnitStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PropertiesScreen(
@@ -87,20 +97,29 @@ fun PropertiesScreen(
     val vacantCount = activeUnits.count { it.status == UnitStatus.VACANT }
     val maintCount = activeUnits.count { it.status == UnitStatus.MAINTENANCE }
 
+    val filteredSummaries = remember(state.summaries, state.searchQuery) {
+        val q = state.searchQuery.trim()
+        if (q.isBlank()) state.summaries
+        else state.summaries.filter {
+            it.property.name.contains(q, ignoreCase = true) ||
+                it.property.address.contains(q, ignoreCase = true)
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
-        if (state.errorMessage != null) {
+        if (state.errorMessage != null || state.statusMessage != null) {
             Snackbar(
                 action = { TextButton(onClick = viewModel::clearError) { Text(stringResource(R.string.dismiss)) } },
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
             ) {
-                Text(state.errorMessage ?: "")
+                Text(state.errorMessage ?: state.statusMessage ?: "")
             }
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
         ) {
             item {
                 Row(
@@ -111,11 +130,16 @@ fun PropertiesScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.properties_units),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        val countSub = stringResource(
+                            R.string.active_properties_units,
+                            state.summaries.size,
+                            activeUnits.size
+                        )
                         Text(
-                            text = stringResource(R.string.active_properties_units, state.summaries.size, activeUnits.size),
+                            text = LocalizationHelper.toDisplayDigits(countSub, bengaliNumerals),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -137,24 +161,69 @@ fun PropertiesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    StatusMetricTile(stringResource(R.string.occupied), LocalizationHelper.toDisplayDigits(occupiedCount.toString(), bengaliNumerals), MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                    StatusMetricTile(stringResource(R.string.vacant), LocalizationHelper.toDisplayDigits(vacantCount.toString(), bengaliNumerals), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    StatusMetricTile(stringResource(R.string.maintenance), LocalizationHelper.toDisplayDigits(maintCount.toString(), bengaliNumerals), MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                    StatusMetricTile(
+                        stringResource(R.string.occupied),
+                        LocalizationHelper.toDisplayDigits(occupiedCount.toString(), bengaliNumerals),
+                        MaterialTheme.colorScheme.tertiary,
+                        Modifier.weight(1f)
+                    )
+                    StatusMetricTile(
+                        stringResource(R.string.vacant),
+                        LocalizationHelper.toDisplayDigits(vacantCount.toString(), bengaliNumerals),
+                        MaterialTheme.colorScheme.primary,
+                        Modifier.weight(1f)
+                    )
+                    StatusMetricTile(
+                        stringResource(R.string.maintenance),
+                        LocalizationHelper.toDisplayDigits(maintCount.toString(), bengaliNumerals),
+                        MaterialTheme.colorScheme.error,
+                        Modifier.weight(1f)
+                    )
                 }
             }
 
-            if (state.summaries.isEmpty()) {
+            if (state.summaries.isNotEmpty()) {
                 item {
-                    EmptyStateView(
-                        icon = Icons.Filled.Domain,
-                        title = stringResource(R.string.no_properties_added),
-                        description = stringResource(R.string.no_properties_desc),
-                        actionLabel = stringResource(R.string.add_property),
-                        onAction = { showAddDialog = true }
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::setSearchQuery,
+                        placeholder = { Text(stringResource(R.string.search_properties_hint)) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
+                                }
+                            }
+                        } else null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("property_search_input")
                     )
                 }
+            }
+
+            if (filteredSummaries.isEmpty()) {
+                item {
+                    if (state.summaries.isNotEmpty() && state.searchQuery.isNotBlank()) {
+                        EmptyStateView(
+                            icon = Icons.Filled.Search,
+                            title = stringResource(R.string.no_matching_results),
+                            description = stringResource(R.string.no_matching_properties_desc),
+                            actionLabel = stringResource(R.string.clear_search),
+                            onAction = { viewModel.setSearchQuery("") }
+                        )
+                    } else {
+                        EmptyStateView(
+                            icon = Icons.Filled.Domain,
+                            title = stringResource(R.string.no_properties_added),
+                            description = stringResource(R.string.no_properties_desc),
+                            actionLabel = stringResource(R.string.add_property),
+                            onAction = { showAddDialog = true }
+                        )
+                    }
+                }
             } else {
-                items(state.summaries, key = { it.property.id }) { item ->
+                items(filteredSummaries, key = { it.property.id }) { item ->
                     PropertySummaryCard(
                         summary = item,
                         bengaliNumerals = bengaliNumerals,
@@ -170,8 +239,12 @@ fun PropertiesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val archCount = LocalizationHelper.toDisplayDigits(
+                            state.archivedProperties.size.toString(),
+                            bengaliNumerals
+                        )
                         Text(
-                            text = "${stringResource(R.string.archived)} (${state.archivedProperties.size})",
+                            text = "${stringResource(R.string.archived)} ($archCount)",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -207,9 +280,11 @@ fun PropertiesScreen(
         PropertyFormDialog(
             initial = null,
             onDismiss = { showAddDialog = false },
-            onSave = { name, address, type, desc, imageUri ->
-                viewModel.saveProperty(null, name, address, type, desc, imageUri)
-                showAddDialog = false
+            onSave = { name, address, type, desc, imageUri, onResult ->
+                viewModel.saveProperty(null, name, address, type, desc, imageUri) { ok, err ->
+                    if (ok) showAddDialog = false
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -227,7 +302,8 @@ private fun StatusMetricTile(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -287,8 +363,9 @@ private fun PropertySummaryCard(
                 }
             }
             Spacer(Modifier.width(8.dp))
+            val ratioRaw = stringResource(R.string.occupied_ratio_badge, summary.occupiedUnits, summary.totalUnits)
             StatusTag(
-                text = stringResource(R.string.occupied_ratio_badge, summary.occupiedUnits, summary.totalUnits),
+                text = LocalizationHelper.toDisplayDigits(ratioRaw, bengaliNumerals),
                 containerColor = if (summary.vacantUnits == 0 && summary.totalUnits > 0) {
                     MaterialTheme.colorScheme.tertiaryContainer
                 } else {
@@ -329,18 +406,46 @@ private fun PropertySummaryCard(
 fun PropertyFormDialog(
     initial: Property?,
     onDismiss: () -> Unit,
-    onSave: (name: String, address: String, type: String, desc: String, imageUri: String?) -> Unit
+    onSave: (
+        name: String,
+        address: String,
+        type: String,
+        desc: String,
+        imageUri: String?,
+        onResult: (Boolean, String?) -> Unit
+    ) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photoSaveFailedMsg = stringResource(R.string.photo_save_failed)
+
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var address by remember { mutableStateOf(initial?.address ?: "") }
     var propertyType by remember { mutableStateOf(initial?.propertyType ?: "Residential") }
     var description by remember { mutableStateOf(initial?.description ?: "") }
     var imageUri by remember { mutableStateOf(initial?.imageUri) }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) imageUri = uri.toString()
+        if (uri != null) {
+            scope.launch {
+                val persisted = withContext(Dispatchers.IO) {
+                    AttachmentStorage.persistImageUri(
+                        context = context,
+                        sourceUri = uri,
+                        bucket = AttachmentStorage.Bucket.ATTACHMENTS
+                    )
+                }
+                if (persisted != null) {
+                    imageUri = persisted
+                    inlineError = null
+                } else {
+                    inlineError = photoSaveFailedMsg
+                }
+            }
+        }
     }
 
     AlertDialog(
@@ -355,14 +460,14 @@ fun PropertyFormDialog(
             ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it; inlineError = null },
                     label = { Text(stringResource(R.string.property_name_required)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("property_name_input")
                 )
                 OutlinedTextField(
                     value = address,
-                    onValueChange = { address = it },
+                    onValueChange = { address = it; inlineError = null },
                     label = { Text(stringResource(R.string.address_required)) },
                     modifier = Modifier.fillMaxWidth().testTag("property_address_input")
                 )
@@ -402,11 +507,22 @@ fun PropertyFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Text(if (imageUri == null) stringResource(R.string.select_property_photo) else stringResource(R.string.photo_selected_change))
                 }
+                if (inlineError != null) {
+                    Text(
+                        text = inlineError ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(name, address, propertyType, description, imageUri) },
+                onClick = {
+                    onSave(name, address, propertyType, description, imageUri) { ok, err ->
+                        if (!ok) inlineError = err
+                    }
+                },
                 enabled = name.isNotBlank() && address.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.testTag("save_property_button")

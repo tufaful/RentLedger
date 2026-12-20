@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
@@ -32,6 +33,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,19 +49,38 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
+import com.example.core.datastore.AppLanguage
+import com.example.core.datastore.SettingsDataStore
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.domain.model.ReminderType
 
 @Composable
 fun RemindersScreen(
     viewModel: RemindersViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenReceivePayment: () -> Unit = {},
+    onOpenBilling: () -> Unit = {},
+    onOpenTenants: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val settingsStore = remember(context) { SettingsDataStore(context.applicationContext) }
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val isBn = settings?.let { it.language == AppLanguage.BENGALI } ?: LocalizationHelper.isCurrentLocaleBengali()
+    val bengaliNumerals = settings?.bengaliNumerals ?: isBn
+    val datePattern = LocalDatePattern.current
+
+    LaunchedEffect(settings != null, isBn, bengaliNumerals) {
+        if (settings != null) {
+            viewModel.setLanguagePrefs(isBn, bengaliNumerals)
+        }
+    }
 
     var notificationsGranted by remember {
         mutableStateOf(
@@ -98,7 +119,7 @@ fun RemindersScreen(
             if (state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessage) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.statusMessage ?: "")
                 }
@@ -106,8 +127,8 @@ fun RemindersScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
             ) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsGranted) {
                     item {
@@ -153,7 +174,12 @@ fun RemindersScreen(
                     }
                 } else {
                     items(pending, key = { it.id }) { rem ->
-                        LedgerCard {
+                        val openAction: () -> Unit = when (rem.reminderType) {
+                            ReminderType.DUE, ReminderType.PAYMENT -> onOpenReceivePayment
+                            ReminderType.MONTHLY_RENT, ReminderType.UTILITY_BILL -> onOpenBilling
+                            ReminderType.AGREEMENT_EXPIRY -> onOpenTenants
+                        }
+                        LedgerCard(onClick = openAction) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -164,7 +190,10 @@ fun RemindersScreen(
                                     Text(rem.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        stringResource(R.string.target_date_info, DateUtil.formatDisplayDate(rem.targetDateIso)),
+                                        stringResource(
+                                            R.string.target_date_info,
+                                            DateUtil.formatDisplayDate(rem.targetDateIso, pattern = datePattern, isBengali = isBn, bengaliNumerals = bengaliNumerals)
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -177,6 +206,15 @@ fun RemindersScreen(
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = openAction,
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.testTag("open_reminder_${rem.id}")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.open_reminder_action))
+                                }
                                 Button(
                                     onClick = { viewModel.markCompleted(rem.id) },
                                     shape = MaterialTheme.shapes.small,
@@ -188,8 +226,7 @@ fun RemindersScreen(
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.dismiss(rem.id) },
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.weight(1f)
+                                    shape = MaterialTheme.shapes.small
                                 ) {
                                     Text(stringResource(R.string.dismiss))
                                 }

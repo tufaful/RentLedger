@@ -66,4 +66,16 @@ class DashboardViewModel(
     fun setAnnualMode(annual: Boolean) {
         annualMode.value = annual
     }
+
+    fun previousMonth() {
+        billingMonth.value = DateUtil.previousBillingMonth(billingMonth.value, 1)
+    }
+
+    fun nextMonth() {
+        val current = DateUtil.currentYearMonth()
+        val candidate = DateUtil.nextBillingMonth(billingMonth.value, 1)
+        if (candidate <= current) {
+            billingMonth.value = candidate
+        }
+    }
 }

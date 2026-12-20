@@ -35,7 +35,8 @@ data class DashboardSummary(
     val totalExpensesPoisha: Long,
     val netOperatingIncomePoisha: Long,
     val chartPoints: List<MonthlyChartPoint>,
-    val recentEntries: List<JournalEntryWithLines>
+    val recentEntries: List<JournalEntryWithLines>,
+    val totalCashCollectedPoisha: Long = totalRentCollectionPoisha
 )
 
 data class TenantFinancialSummary(

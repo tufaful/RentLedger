@@ -97,6 +97,9 @@ interface BillingDao {
     @Query("SELECT * FROM utility_readings WHERE chargeId = :chargeId LIMIT 1")
     suspend fun getReadingForCharge(chargeId: String): UtilityReadingEntity?
 
+    @Query("DELETE FROM utility_readings WHERE id = :readingId")
+    suspend fun deleteReadingById(readingId: String)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChargeAdjustment(adjustment: ChargeAdjustmentEntity)
 

@@ -36,7 +36,8 @@ class RentLedgerViewModelFactory(
                 tenantRepository = container.tenantRepository,
                 portfolioRepository = container.portfolioRepository,
                 billingRepository = container.billingRepository,
-                paymentRepository = container.paymentRepository
+                paymentRepository = container.paymentRepository,
+                accountingRepository = container.accountingRepository
             ) as T
 
             modelClass.isAssignableFrom(PaymentsViewModel::class.java) -> PaymentsViewModel(

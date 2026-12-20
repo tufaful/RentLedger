@@ -67,7 +67,7 @@ class ReportExportEngine(private val context: Context) {
             if (voucher.ownerPhone.isNotBlank()) appendLine(voucher.ownerPhone)
             appendLine("--------------------")
             appendLine("$title ($statusStr)")
-            appendLine("${if (isBengali) "নং" else "Ref"}: ${voucher.documentNumber} | ${if (isBengali) "তারিখ" else "Date"}: ${DateUtil.formatDisplayDate(voucher.transactionDateIso, isBengali = isBengali)}")
+            appendLine("${if (isBengali) "নং" else "Ref"}: ${voucher.documentNumber} | ${if (isBengali) "তারিখ" else "Date"}: ${DateUtil.formatDisplayDate(voucher.transactionDateIso, isBengali = isBengali, bengaliNumerals = bengaliNumerals)}")
             appendLine("${if (isBengali) "পরিমাণ" else "Amount"}: $formattedAmount")
             voucher.tenantName?.let { t ->
                 val mob = voucher.tenantMobile?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
@@ -212,7 +212,7 @@ class ReportExportEngine(private val context: Context) {
             }
             val docLabel = "${voucher.documentNumber}  |  ${LocalizationHelper.voucherStatusLabel(voucher.statusLabel, isBengali)}"
             canvas.drawText(docLabel, pageWidth - margin - whiteSubPaint.measureText(docLabel), 36f, whiteSubPaint)
-            val dateStr = DateUtil.formatDisplayDate(voucher.transactionDateIso, isBengali = isBengali)
+            val dateStr = DateUtil.formatDisplayDate(voucher.transactionDateIso, isBengali = isBengali, bengaliNumerals = bengaliNumerals)
             canvas.drawText(dateStr, pageWidth - margin - whiteSubPaint.measureText(dateStr), 54f, whiteSubPaint)
 
             var y = 122f
@@ -326,9 +326,9 @@ class ReportExportEngine(private val context: Context) {
             val footerY = pageHeight - 32f
             canvas.drawLine(margin, footerY - 14f, pageWidth - margin, footerY - 14f, dividerPaint)
             val footerStr = if (isBengali) {
-                "রেন্টলেজার দ্বারা অফলাইনে তৈরি • ${DateUtil.formatDisplayDate(DateUtil.todayIso(), isBengali = true)}"
+                "রেন্টলেজার দ্বারা অফলাইনে তৈরি • ${DateUtil.formatDisplayDate(DateUtil.todayIso(), isBengali = true, bengaliNumerals = bengaliNumerals)}"
             } else {
-                "Generated offline by RentLedger • ${DateUtil.todayIso()}"
+                "Generated offline by RentLedger • ${DateUtil.formatDisplayDate(DateUtil.todayIso(), isBengali = false, bengaliNumerals = bengaliNumerals)}"
             }
             canvas.drawText(
                 footerStr,
@@ -393,7 +393,40 @@ class ReportExportEngine(private val context: Context) {
             }
 
             val colCount = report.headers.size.coerceAtLeast(1)
-            val colWidth = (pageWidth - margin * 2f) / colCount
+            val usableWidth = pageWidth - margin * 2f
+            val colWidth = usableWidth / colCount
+            val cellPadding = 4f
+            val maxCellWidth = (colWidth - cellPadding * 2f).coerceAtLeast(24f)
+
+            fun fitText(text: String, paint: Paint, maxPx: Float): String {
+                if (paint.measureText(text) <= maxPx) return text
+                val ellipsis = "…"
+                val avail = (maxPx - paint.measureText(ellipsis)).coerceAtLeast(8f)
+                val count = paint.breakText(text, true, avail, null)
+                return if (count <= 0) ellipsis else text.take(count) + ellipsis
+            }
+
+            fun wrapTextLines(text: String, paint: Paint, maxPx: Float, maxLines: Int = 2): List<String> {
+                if (text.isBlank()) return listOf("")
+                val lines = mutableListOf<String>()
+                var remaining = text
+                while (remaining.isNotEmpty() && lines.size < maxLines) {
+                    val count = paint.breakText(remaining, true, maxPx, null)
+                    if (count <= 0) break
+                    if (count >= remaining.length) {
+                        lines.add(remaining)
+                        remaining = ""
+                    } else if (lines.size == maxLines - 1) {
+                        lines.add(fitText(remaining, paint, maxPx))
+                        remaining = ""
+                    } else {
+                        val breakIdx = remaining.lastIndexOf(' ', count - 1).takeIf { it > 0 } ?: count
+                        lines.add(remaining.substring(0, breakIdx).trimEnd())
+                        remaining = remaining.substring(breakIdx).trimStart()
+                    }
+                }
+                return if (lines.isEmpty()) listOf(text) else lines
+            }
 
             var pageNum = 1
             var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
@@ -401,25 +434,29 @@ class ReportExportEngine(private val context: Context) {
             var y = margin + 12f
 
             fun drawHeader() {
-                canvas.drawText("RentLedger — ${report.title}", margin, y, titlePaint)
+                canvas.drawText(fitText("RentLedger — ${report.title}", titlePaint, usableWidth), margin, y, titlePaint)
                 y += 16f
-                canvas.drawText("${report.subtitle}  |  Generated: ${DateUtil.todayIso()}", margin, y, subPaint)
+                canvas.drawText(fitText("${report.subtitle}  |  Generated: ${DateUtil.todayIso()}", subPaint, usableWidth), margin, y, subPaint)
                 y += 14f
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                 y += 16f
                 report.headers.forEachIndexed { idx, h ->
-                    val x = margin + idx * colWidth
-                    canvas.drawText(truncateText(h, 20), x, y, headerPaint)
+                    val x = margin + idx * colWidth + cellPadding
+                    canvas.drawText(fitText(h, headerPaint, maxCellWidth), x, y, headerPaint)
                 }
                 y += 8f
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
-                y += 16f
+                y += 15f
             }
 
             drawHeader()
 
             for (row in report.rows) {
-                if (y > pageHeight - margin - 40f) {
+                val wrappedCells = row.map { cell -> wrapTextLines(cell, cellPaint, maxCellWidth, maxLines = 2) }
+                val maxLinesInRow = wrappedCells.maxOfOrNull { it.size } ?: 1
+                val rowHeight = maxLinesInRow * 12f + 8f
+
+                if (y + rowHeight > pageHeight - margin - 28f) {
                     doc.finishPage(page)
                     pageNum++
                     page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
@@ -427,22 +464,30 @@ class ReportExportEngine(private val context: Context) {
                     y = margin + 12f
                     drawHeader()
                 }
-                row.forEachIndexed { idx, cell ->
+                wrappedCells.forEachIndexed { idx, lines ->
                     if (idx < colCount) {
-                        val x = margin + idx * colWidth
-                        canvas.drawText(truncateText(cell, 24), x, y, cellPaint)
+                        val x = margin + idx * colWidth + cellPadding
+                        lines.forEachIndexed { lineIdx, line ->
+                            canvas.drawText(line, x, y + lineIdx * 12f, cellPaint)
+                        }
                     }
                 }
-                y += lineHeight
+                y += rowHeight
             }
 
             if (report.footerSummary.isNotEmpty()) {
-                y += 8f
+                y += 6f
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                 y += 16f
                 for ((k, v) in report.footerSummary) {
-                    if (y > pageHeight - margin) break
-                    canvas.drawText("$k: $v", margin, y, headerPaint)
+                    if (y > pageHeight - margin) {
+                        doc.finishPage(page)
+                        pageNum++
+                        page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+                        canvas = page.canvas
+                        y = margin + 16f
+                    }
+                    canvas.drawText(fitText("$k: $v", headerPaint, usableWidth), margin, y, headerPaint)
                     y += 16f
                 }
             }
@@ -456,7 +501,27 @@ class ReportExportEngine(private val context: Context) {
     }
 
     private fun writeFallbackPdf(report: TabularReportData, target: File) {
-        fun pdfEsc(s: String): String = s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        fun asciiSafe(s: String): String {
+            val normalized = MoneyFormatter.toAsciiDigits(s)
+                .replace("৳", "BDT ")
+                .replace("•", "-")
+                .replace("—", "-")
+                .replace("→", "->")
+            val sb = StringBuilder(normalized.length)
+            for (ch in normalized) {
+                when {
+                    ch in ' '..'~' -> sb.append(ch)
+                    ch == '\t' -> sb.append(' ')
+                    else -> { /* omit unsupported glyphs for Type1 Helvetica fallback */ }
+                }
+            }
+            return sb.toString().replace(Regex("\\s{2,}"), " ").trim()
+        }
+        fun pdfEsc(s: String): String = asciiSafe(s)
+            .replace("\\", "\\\\")
+            .replace("(", "\\(")
+            .replace(")", "\\)")
+
         val lines = buildList {
             add("RentLedger - ${report.title}")
             add("${report.subtitle} | ${DateUtil.todayIso()}")
@@ -465,9 +530,12 @@ class ReportExportEngine(private val context: Context) {
             report.footerSummary.forEach { (k, v) -> add("$k: $v") }
         }
         val streamContent = buildString {
-            append("BT\n/F1 11 Tf\n36 780 Td\n")
-            lines.take(40).forEach { line ->
-                append("(${pdfEsc(line)}) Tj\n0 -16 Td\n")
+            append("BT\n/F1 10 Tf\n36 780 Td\n")
+            lines.take(44).forEach { line ->
+                val escaped = pdfEsc(line).take(110)
+                if (escaped.isNotBlank()) {
+                    append("($escaped) Tj\n0 -15 Td\n")
+                }
             }
             append("ET\n")
         }
@@ -527,6 +595,24 @@ class ReportExportEngine(private val context: Context) {
             sharedStrings.lastIndex
         }
 
+        fun parseNumericCell(raw: String): Double? {
+            val cleaned = MoneyFormatter.toAsciiDigits(raw.trim())
+            if (cleaned.isEmpty() || cleaned == "-") return null
+            // Avoid turning phone numbers, dates, or account codes with leading zeros into numbers.
+            if (cleaned.startsWith("0") && cleaned.length > 1 && !cleaned.startsWith("0.")) return null
+            if (cleaned.contains("-") && !cleaned.startsWith("-") && !cleaned.startsWith("+-")) return null
+            val candidate = cleaned
+                .replace("৳", "")
+                .replace("BDT", "", ignoreCase = true)
+                .replace(",", "")
+                .replace("+", "")
+                .replace(" ", "")
+                .trim()
+            if (candidate.isEmpty()) return null
+            if (!Regex("""^-?\d+(\.\d+)?$""").matches(candidate)) return null
+            return candidate.toDoubleOrNull()
+        }
+
         val sheetXml = buildString {
             append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
             append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
@@ -535,8 +621,19 @@ class ReportExportEngine(private val context: Context) {
                 append("""<row r="$rNum">""")
                 row.forEachIndexed { cIdx, cellVal ->
                     val ref = "${colLetters(cIdx)}$rNum"
-                    val sIdx = intern(cellVal)
-                    append("""<c r="$ref" t="s"><v>$sIdx</v></c>""")
+                    val isDataOrFooter = rIdx >= 3
+                    val numericVal = if (isDataOrFooter) parseNumericCell(cellVal) else null
+                    if (numericVal != null) {
+                        val numStr = if (numericVal == numericVal.toLong().toDouble()) {
+                            numericVal.toLong().toString()
+                        } else {
+                            numericVal.toString()
+                        }
+                        append("""<c r="$ref"><v>$numStr</v></c>""")
+                    } else {
+                        val sIdx = intern(cellVal)
+                        append("""<c r="$ref" t="s"><v>$sIdx</v></c>""")
+                    }
                 }
                 append("</row>")
             }

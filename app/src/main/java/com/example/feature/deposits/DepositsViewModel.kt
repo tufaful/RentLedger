@@ -10,6 +10,7 @@ import com.example.domain.model.ChargeStatus
 import com.example.domain.model.DepositAccount
 import com.example.domain.model.DepositTransaction
 import com.example.domain.model.PaymentMethod
+import com.example.domain.model.Property
 import com.example.domain.model.Tenancy
 import com.example.domain.model.Tenant
 import com.example.domain.model.UnitItem
@@ -31,6 +32,7 @@ data class DepositsUiState(
     val transactions: List<DepositTransaction> = emptyList(),
     val tenancies: List<Tenancy> = emptyList(),
     val tenants: List<Tenant> = emptyList(),
+    val properties: List<Property> = emptyList(),
     val units: List<UnitItem> = emptyList(),
     val paymentMethods: List<PaymentMethod> = emptyList(),
     val openCharges: List<Charge> = emptyList(),
@@ -50,6 +52,13 @@ class DepositsViewModel(
     private val errorMessage = MutableStateFlow<String?>(null)
     private val _lastPostedJournalEntryId = MutableStateFlow<String?>(null)
     val lastPostedJournalEntryId: StateFlow<String?> = _lastPostedJournalEntryId
+    private var isBengali: Boolean = false
+    private var bengaliNumerals: Boolean = false
+
+    fun setLanguagePrefs(isBengali: Boolean, bengaliNumerals: Boolean) {
+        this.isBengali = isBengali
+        this.bengaliNumerals = bengaliNumerals
+    }
 
     private val baseFlow = combine(
         depositRepository.observeAllDeposits(),
@@ -61,37 +70,56 @@ class DepositsViewModel(
         BaseDeps(deposits, txs, tenancies, tenants, units)
     }
 
+    private val extraFlow = combine(
+        portfolioRepository.observeAllProperties(),
+        paymentRepository.observePaymentMethods(),
+        billingRepository.observeAllCharges()
+    ) { properties, methods, charges ->
+        ExtraDeps(properties, methods, charges)
+    }
+
     val uiState: StateFlow<DepositsUiState> = combine(
         baseFlow,
-        paymentRepository.observePaymentMethods(),
-        billingRepository.observeAllCharges(),
+        extraFlow,
         statusMessage,
         errorMessage
-    ) { base, methods, charges, status, err ->
+    ) { base, extra, status, err ->
         DepositsUiState(
             isLoading = false,
             deposits = base.deposits,
             transactions = base.txs,
             tenancies = base.tenancies,
             tenants = base.tenants,
+            properties = extra.properties,
             units = base.units,
-            paymentMethods = methods,
-            openCharges = charges.filter { it.status in listOf(ChargeStatus.UNPAID, ChargeStatus.PARTIAL) && it.outstandingPoisha > 0L },
+            paymentMethods = extra.methods,
+            openCharges = extra.charges.filter { it.status in listOf(ChargeStatus.UNPAID, ChargeStatus.PARTIAL) && it.outstandingPoisha > 0L },
             statusMessage = status,
             errorMessage = err
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DepositsUiState())
 
-    fun receiveDeposit(tenancyId: String, amountText: String, methodCode: String, dateIso: String, desc: String) {
+    fun receiveDeposit(
+        tenancyId: String,
+        amountText: String,
+        methodCode: String,
+        dateIso: String,
+        desc: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             val poisha = MoneyFormatter.parseBdtToPoisha(amountText)
             if (poisha == null || poisha <= 0L) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             val normalizedDateIso = if (dateIso.isBlank()) DateUtil.todayIso() else DateUtil.normalizeIsoDateOrNull(dateIso)
             if (normalizedDateIso == null) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             runCatching {
@@ -100,24 +128,39 @@ class DepositsViewModel(
                 _lastPostedJournalEntryId.value = tx.journalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Security deposit recorded as liability.",
-                    "জামানত দায় হিসেবে লিপিবদ্ধ হয়েছে।"
+                    "জামানত দায় হিসেবে লিপিবদ্ধ হয়েছে।",
+                    isBengali
                 )
+                onResult(true, null)
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to receive deposit", "জামানত গ্রহণ করা যায়নি")
+                val msg = it.message ?: LocalizationHelper.localizedMsg("Failed to receive deposit", "জামানত গ্রহণ করা যায়নি", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
             }
         }
     }
 
-    fun applyToCharge(tenancyId: String, chargeId: String, amountText: String, dateIso: String, desc: String) {
+    fun applyToCharge(
+        tenancyId: String,
+        chargeId: String,
+        amountText: String,
+        dateIso: String,
+        desc: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             val poisha = MoneyFormatter.parseBdtToPoisha(amountText)
             if (poisha == null || poisha <= 0L) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             val normalizedDateIso = if (dateIso.isBlank()) DateUtil.todayIso() else DateUtil.normalizeIsoDateOrNull(dateIso)
             if (normalizedDateIso == null) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             runCatching {
@@ -126,24 +169,38 @@ class DepositsViewModel(
                 _lastPostedJournalEntryId.value = tx.journalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Security deposit applied against unpaid charge.",
-                    "অপরিশোধিত বিলের বিপরীতে জামানত সমন্বয় হয়েছে।"
+                    "অপরিশোধিত বিলের বিপরীতে জামানত সমন্বয় হয়েছে।",
+                    isBengali
                 )
+                onResult(true, null)
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to apply deposit", "জামানত সমন্বয় করা যায়নি")
+                val msg = it.message ?: LocalizationHelper.localizedMsg("Failed to apply deposit", "জামানত সমন্বয় করা যায়নি", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
             }
         }
     }
 
-    fun deductDeposit(tenancyId: String, amountText: String, dateIso: String, desc: String) {
+    fun deductDeposit(
+        tenancyId: String,
+        amountText: String,
+        dateIso: String,
+        desc: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             val poisha = MoneyFormatter.parseBdtToPoisha(amountText)
             if (poisha == null || poisha <= 0L) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             val normalizedDateIso = if (dateIso.isBlank()) DateUtil.todayIso() else DateUtil.normalizeIsoDateOrNull(dateIso)
             if (normalizedDateIso == null) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             runCatching {
@@ -152,24 +209,40 @@ class DepositsViewModel(
                 _lastPostedJournalEntryId.value = tx.journalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Deposit deduction posted.",
-                    "জামানত কর্তন পোস্ট হয়েছে।"
+                    "জামানত কর্তন পোস্ট হয়েছে।",
+                    isBengali
                 )
+                onResult(true, null)
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to deduct deposit", "জামানত কর্তন করা যায়নি")
+                val msg = it.message ?: LocalizationHelper.localizedMsg("Failed to deduct deposit", "জামানত কর্তন করা যায়নি", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
             }
         }
     }
 
-    fun refundDeposit(tenancyId: String, amountText: String, methodCode: String, dateIso: String, isFullRefund: Boolean, desc: String) {
+    fun refundDeposit(
+        tenancyId: String,
+        amountText: String,
+        methodCode: String,
+        dateIso: String,
+        isFullRefund: Boolean,
+        desc: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             val poisha = MoneyFormatter.parseBdtToPoisha(amountText)
             if (poisha == null || poisha <= 0L) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid positive BDT amount", "সঠিক ধনাত্মক টাকার পরিমাণ লিখুন", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             val normalizedDateIso = if (dateIso.isBlank()) DateUtil.todayIso() else DateUtil.normalizeIsoDateOrNull(dateIso)
             if (normalizedDateIso == null) {
-                errorMessage.value = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)")
+                val msg = LocalizationHelper.localizedMsg("Enter a valid date (YYYY-MM-DD)", "সঠিক তারিখ লিখুন (YYYY-MM-DD)", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
                 return@launch
             }
             runCatching {
@@ -178,10 +251,14 @@ class DepositsViewModel(
                 _lastPostedJournalEntryId.value = tx.journalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Security deposit refund posted.",
-                    "জামানত ফেরত পোস্ট হয়েছে।"
+                    "জামানত ফেরত পোস্ট হয়েছে।",
+                    isBengali
                 )
+                onResult(true, null)
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to refund deposit", "জামানত ফেরত দেওয়া যায়নি")
+                val msg = it.message ?: LocalizationHelper.localizedMsg("Failed to refund deposit", "জামানত ফেরত দেওয়া যায়নি", isBengali)
+                errorMessage.value = msg
+                onResult(false, msg)
             }
         }
     }
@@ -201,5 +278,11 @@ class DepositsViewModel(
         val tenancies: List<Tenancy>,
         val tenants: List<Tenant>,
         val units: List<UnitItem>
+    )
+
+    private data class ExtraDeps(
+        val properties: List<Property>,
+        val methods: List<PaymentMethod>,
+        val charges: List<Charge>
     )
 }

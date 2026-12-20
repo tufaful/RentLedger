@@ -1,5 +1,6 @@
 package com.example.feature.billing
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,20 +21,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
@@ -63,8 +68,11 @@ import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
+import com.example.core.designsystem.AppSpacing
+import com.example.core.designsystem.DatePickerField
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
@@ -79,16 +87,30 @@ import com.example.domain.model.UtilityMeter
 fun MonthlyBillingScreen(
     viewModel: BillingViewModel,
     bengaliNumerals: Boolean,
+    initialPropertyId: String? = null,
     onBack: () -> Unit,
     onInspectTransaction: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val postedEntryId by viewModel.lastPostedJournalEntryId.collectAsStateWithLifecycle()
+    val isBengali = LocalizationHelper.isCurrentLocaleBengali()
+    val datePattern = LocalDatePattern.current
+
+    LaunchedEffect(isBengali, bengaliNumerals) {
+        viewModel.setLanguagePrefs(isBengali, bengaliNumerals)
+    }
+    LaunchedEffect(initialPropertyId) {
+        if (initialPropertyId != null) {
+            viewModel.selectProperty(initialPropertyId)
+        }
+    }
+
     var selectedTab by remember { mutableIntStateOf(0) }
     var showManualChargeDialog by remember { mutableStateOf(false) }
     var showAddMeterDialog by remember { mutableStateOf(false) }
     var readingTargetMeter by remember { mutableStateOf<UtilityMeter?>(null) }
     var discountTargetCharge by remember { mutableStateOf<Charge?>(null) }
+    var reverseTargetCharge by remember { mutableStateOf<Charge?>(null) }
 
     LaunchedEffect(postedEntryId) {
         postedEntryId?.let { id ->
@@ -106,11 +128,17 @@ fun MonthlyBillingScreen(
     val totalCollected = state.charges.filter { it.status != ChargeStatus.REVERSED }.sumOf { it.paidAmountPoisha }
     val totalDue = (totalBilled - totalCollected).coerceAtLeast(0L)
 
+    val monthLabel = DateUtil.formatMonthYear(
+        state.selectedMonth,
+        isBengali = isBengali,
+        bengaliNumerals = bengaliNumerals
+    )
+
     Scaffold(
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.monthly_rent_utility_billing),
-                subtitle = DateUtil.formatMonthYear(state.selectedMonth),
+                subtitle = monthLabel,
                 onBack = onBack
             )
         }
@@ -119,14 +147,44 @@ fun MonthlyBillingScreen(
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 8.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
             }
 
-            // Month switcher & batch billing action
-            LedgerCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            if (state.properties.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = state.selectedPropertyId == null,
+                        onClick = { viewModel.selectProperty(null) },
+                        label = { Text(stringResource(R.string.all_properties)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    )
+                    state.properties.filter { !it.isArchived }.forEach { prop ->
+                        FilterChip(
+                            selected = state.selectedPropertyId == prop.id,
+                            onClick = { viewModel.selectProperty(prop.id) },
+                            label = { Text(prop.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        )
+                    }
+                }
+            }
+
+            LedgerCard(modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -139,12 +197,10 @@ fun MonthlyBillingScreen(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_month))
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = monthLabel, style = MaterialTheme.typography.titleLarge)
+                        val tenanciesCountRaw = stringResource(R.string.active_tenancies_count, state.activeTenancies.size)
                         Text(
-                            text = DateUtil.formatMonthYear(state.selectedMonth),
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = stringResource(R.string.active_tenancies_count, state.activeTenancies.size),
+                            text = LocalizationHelper.toDisplayDigits(tenanciesCountRaw, bengaliNumerals),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -198,23 +254,32 @@ fun MonthlyBillingScreen(
                         Text(stringResource(R.string.utility_fee_short))
                     }
                 }
+                if (state.activeTenancies.isEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.no_active_tenancies_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
+            fun fmtCount(n: Int) = LocalizationHelper.toDisplayDigits(n.toString(), bengaliNumerals)
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("${stringResource(R.string.tab_charges)} (${state.charges.size})") }
+                    text = { Text("${stringResource(R.string.tab_charges)} (${fmtCount(state.charges.size)})") }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("${stringResource(R.string.tab_meters)} (${state.meters.size})") }
+                    text = { Text("${stringResource(R.string.tab_meters)} (${fmtCount(state.meters.size)})") }
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("${stringResource(R.string.tab_readings)} (${state.readings.size})") }
+                    text = { Text("${stringResource(R.string.tab_readings)} (${fmtCount(state.readings.size)})") }
                 )
             }
 
@@ -222,16 +287,16 @@ fun MonthlyBillingScreen(
                 0 -> {
                     if (state.charges.isEmpty()) {
                         EmptyStateView(
-                            icon = Icons.Filled.ReceiptLong,
+                            icon = Icons.AutoMirrored.Filled.ReceiptLong,
                             title = stringResource(R.string.no_charges_for_month),
                             description = stringResource(R.string.no_charges_for_month_desc),
-                            modifier = Modifier.padding(20.dp)
+                            modifier = Modifier.padding(AppSpacing.ScreenHorizontal)
                         )
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
                         ) {
                             items(state.charges, key = { it.id }) { charge ->
                                 val tenantName = tenantMap[charge.tenantId]?.fullName ?: stringResource(R.string.tenant_fallback)
@@ -248,7 +313,12 @@ fun MonthlyBillingScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(charge.description, style = MaterialTheme.typography.titleMedium)
                                             Text(
-                                                "$tenantName • ${stringResource(R.string.unit_display, unitName)} • ${stringResource(R.string.due_date_inline, DateUtil.formatDisplayDate(charge.dueDateIso))}",
+                                                "$tenantName • ${stringResource(R.string.unit_display, unitName)} • ${
+                                                    stringResource(
+                                                        R.string.due_date_inline,
+                                                        DateUtil.formatDisplayDate(charge.dueDateIso, pattern = datePattern, isBengali = isBengali, bengaliNumerals = bengaliNumerals)
+                                                    )
+                                                }",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -256,8 +326,16 @@ fun MonthlyBillingScreen(
                                         val isSettled = charge.status == ChargeStatus.PAID || charge.status == ChargeStatus.WAIVED
                                         StatusTag(
                                             text = LocalizationHelper.chargeStatusLabel(charge.status),
-                                            containerColor = if (isSettled) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                            contentColor = if (isSettled) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+                                            containerColor = when {
+                                                charge.status == ChargeStatus.REVERSED -> MaterialTheme.colorScheme.errorContainer
+                                                isSettled -> MaterialTheme.colorScheme.tertiaryContainer
+                                                else -> MaterialTheme.colorScheme.secondaryContainer
+                                            },
+                                            contentColor = when {
+                                                charge.status == ChargeStatus.REVERSED -> MaterialTheme.colorScheme.onErrorContainer
+                                                isSettled -> MaterialTheme.colorScheme.onTertiaryContainer
+                                                else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                            }
                                         )
                                     }
                                     Spacer(Modifier.height(10.dp))
@@ -268,7 +346,7 @@ fun MonthlyBillingScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 stringResource(R.string.net_amount_label, MoneyFormatter.formatBdt(charge.netAmountPoisha, bengaliNumerals = bengaliNumerals)),
                                                 style = MaterialTheme.typography.bodySmall
@@ -279,12 +357,25 @@ fun MonthlyBillingScreen(
                                                 color = if (charge.outstandingPoisha > 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
                                             )
                                         }
-                                        if (charge.outstandingPoisha > 0L && charge.status in listOf(ChargeStatus.UNPAID, ChargeStatus.PARTIAL)) {
-                                            OutlinedButton(
-                                                onClick = { discountTargetCharge = charge },
-                                                shape = MaterialTheme.shapes.small
-                                            ) {
-                                                Text(stringResource(R.string.discount_waiver))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (charge.status == ChargeStatus.UNPAID && charge.paidAmountPoisha == 0L && charge.adjustmentPoisha == 0L) {
+                                                OutlinedButton(
+                                                    onClick = { reverseTargetCharge = charge },
+                                                    shape = MaterialTheme.shapes.small,
+                                                    colors = ButtonDefaults.outlinedButtonColors(
+                                                        contentColor = MaterialTheme.colorScheme.error
+                                                    )
+                                                ) {
+                                                    Text(stringResource(R.string.reverse_charge_action), maxLines = 1)
+                                                }
+                                            }
+                                            if (charge.outstandingPoisha > 0L && charge.status in listOf(ChargeStatus.UNPAID, ChargeStatus.PARTIAL)) {
+                                                OutlinedButton(
+                                                    onClick = { discountTargetCharge = charge },
+                                                    shape = MaterialTheme.shapes.small
+                                                ) {
+                                                    Text(stringResource(R.string.discount_waiver), maxLines = 1)
+                                                }
                                             }
                                         }
                                     }
@@ -297,8 +388,8 @@ fun MonthlyBillingScreen(
                 1 -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
                     ) {
                         item {
                             FilledTonalButton(
@@ -330,10 +421,9 @@ fun MonthlyBillingScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val isBn = LocalizationHelper.isCurrentLocaleBengali()
                                         Column(modifier = Modifier.weight(1f)) {
-                                            val utilLabel = uType?.let { LocalizationHelper.utilityTypeName(it, isBn) } ?: stringResource(R.string.utility_fallback)
-                                            val perUnitLabel = uType?.unitLabel?.let { LocalizationHelper.localizedUtilityUnit(it, isBn) } ?: stringResource(R.string.unit_word)
+                                            val utilLabel = uType?.let { LocalizationHelper.utilityTypeName(it, isBengali) } ?: stringResource(R.string.utility_fallback)
+                                            val perUnitLabel = uType?.unitLabel?.let { LocalizationHelper.localizedUtilityUnit(it, isBengali) } ?: stringResource(R.string.unit_word)
                                             Text("$utilLabel • ${meter.meterNumber}", style = MaterialTheme.typography.titleMedium)
                                             Text(
                                                 "${prop?.name ?: stringResource(R.string.property_fallback)} • ${stringResource(R.string.unit_display, unit?.unitNumber ?: "")} • ${MoneyFormatter.formatBdt(meter.ratePoishaPerUnit, bengaliNumerals = bengaliNumerals)}/$perUnitLabel",
@@ -360,13 +450,13 @@ fun MonthlyBillingScreen(
                             icon = Icons.Filled.Bolt,
                             title = stringResource(R.string.no_readings_recorded),
                             description = stringResource(R.string.no_readings_desc),
-                            modifier = Modifier.padding(20.dp)
+                            modifier = Modifier.padding(AppSpacing.ScreenHorizontal)
                         )
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
                         ) {
                             items(state.readings, key = { it.id }) { r ->
                                 val linkedJournalId = r.chargeId?.let { chId ->
@@ -381,8 +471,22 @@ fun MonthlyBillingScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(stringResource(R.string.reading_summary, r.previousReading.toString(), r.currentReading.toString(), r.consumption.toString()), style = MaterialTheme.typography.titleSmall)
-                                            Text(stringResource(R.string.reading_date_rate_info, DateUtil.formatDisplayDate(r.readingDateIso), MoneyFormatter.formatBdt(r.ratePoishaPerUnit, bengaliNumerals = bengaliNumerals)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            val prevStr = LocalizationHelper.toDisplayDigits(r.previousReading.toString(), bengaliNumerals)
+                                            val currStr = LocalizationHelper.toDisplayDigits(r.currentReading.toString(), bengaliNumerals)
+                                            val consStr = LocalizationHelper.toDisplayDigits(r.consumption.toString(), bengaliNumerals)
+                                            Text(
+                                                stringResource(R.string.reading_summary, prevStr, currStr, consStr),
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                stringResource(
+                                                    R.string.reading_date_rate_info,
+                                                    DateUtil.formatDisplayDate(r.readingDateIso, pattern = datePattern, isBengali = isBengali, bengaliNumerals = bengaliNumerals),
+                                                    MoneyFormatter.formatBdt(r.ratePoishaPerUnit, bengaliNumerals = bengaliNumerals)
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                         MoneyText(MoneyFormatter.formatBdt(r.computedAmountPoisha, bengaliNumerals = bengaliNumerals))
                                     }
@@ -398,10 +502,14 @@ fun MonthlyBillingScreen(
     if (showManualChargeDialog) {
         ManualChargeDialog(
             state = state,
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showManualChargeDialog = false },
-            onSave = { tenancyId, type, utilityTypeId, desc, amt, due ->
-                viewModel.createManualCharge(tenancyId, type, utilityTypeId, desc, amt, due)
-                showManualChargeDialog = false
+            onSave = { tenancyId, type, utilityTypeId, desc, amt, due, onResult ->
+                viewModel.createManualCharge(tenancyId, type, utilityTypeId, desc, amt, due) { ok, err ->
+                    if (ok) showManualChargeDialog = false
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -409,10 +517,13 @@ fun MonthlyBillingScreen(
     if (showAddMeterDialog) {
         AddMeterDialog(
             state = state,
+            isBengali = isBengali,
             onDismiss = { showAddMeterDialog = false },
-            onSave = { unitId, utilityTypeId, meterNo, rate ->
-                viewModel.saveUtilityMeter(unitId, utilityTypeId, meterNo, rate)
-                showAddMeterDialog = false
+            onSave = { unitId, utilityTypeId, meterNo, rate, opening, onResult ->
+                viewModel.saveUtilityMeter(unitId, utilityTypeId, meterNo, rate, opening) { ok, err ->
+                    if (ok) showAddMeterDialog = false
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -420,10 +531,14 @@ fun MonthlyBillingScreen(
     readingTargetMeter?.let { meter ->
         MeterReadingDialog(
             meter = meter,
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { readingTargetMeter = null },
-            onSave = { readingText, dateIso ->
-                viewModel.recordMeterReadingAndBill(meter.id, readingText, dateIso)
-                readingTargetMeter = null
+            onSave = { readingText, dateIso, onResult ->
+                viewModel.recordMeterReadingAndBill(meter.id, readingText, dateIso) { ok, err ->
+                    if (ok) readingTargetMeter = null
+                    onResult(ok, err)
+                }
             }
         )
     }
@@ -431,10 +546,51 @@ fun MonthlyBillingScreen(
     discountTargetCharge?.let { ch ->
         DiscountWaiverDialog(
             charge = ch,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { discountTargetCharge = null },
-            onApply = { amt, isWaiver, reason ->
-                viewModel.applyDiscountOrWaiver(ch.id, amt, isWaiver, reason)
-                discountTargetCharge = null
+            onApply = { amt, isWaiver, reason, onResult ->
+                viewModel.applyDiscountOrWaiver(ch.id, amt, isWaiver, reason) { ok, err ->
+                    if (ok) discountTargetCharge = null
+                    onResult(ok, err)
+                }
+            }
+        )
+    }
+
+    reverseTargetCharge?.let { ch ->
+        var reason by remember { mutableStateOf("") }
+        var inlineError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { reverseTargetCharge = null },
+            title = { Text(stringResource(R.string.reverse_charge_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.reverse_charge_msg), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it; inlineError = null },
+                        label = { Text(stringResource(R.string.reversal_reason_label)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (inlineError != null) {
+                        Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.reverseCharge(ch.id, reason) { ok, err ->
+                            if (ok) reverseTargetCharge = null else inlineError = err
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.reverse_charge_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { reverseTargetCharge = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -444,8 +600,18 @@ fun MonthlyBillingScreen(
 @Composable
 private fun ManualChargeDialog(
     state: BillingUiState,
+    isBengali: Boolean,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
-    onSave: (tenancyId: String, type: ChargeType, utilityTypeId: String?, desc: String, amt: String, due: String) -> Unit
+    onSave: (
+        tenancyId: String,
+        type: ChargeType,
+        utilityTypeId: String?,
+        desc: String,
+        amt: String,
+        due: String,
+        onResult: (Boolean, String?) -> Unit
+    ) -> Unit
 ) {
     val tenantMap = remember(state.tenants) { state.tenants.associateBy { it.id } }
     val unitMap = remember(state.units) { state.units.associateBy { it.id } }
@@ -455,9 +621,11 @@ private fun ManualChargeDialog(
     var selectedType by remember { mutableStateOf(ChargeType.SERVICE_CHARGE) }
     var typeOpen by remember { mutableStateOf(false) }
     val defaultDescPrefix = stringResource(R.string.service_charge_default)
-    var description by remember { mutableStateOf("$defaultDescPrefix - ${DateUtil.formatMonthYear(state.selectedMonth, true)}") }
+    val shortMonthLabel = DateUtil.formatMonthYear(state.selectedMonth, short = true, isBengali = isBengali, bengaliNumerals = bengaliNumerals)
+    var description by remember { mutableStateOf("$defaultDescPrefix - $shortMonthLabel") }
     var amount by remember { mutableStateOf("") }
     var dueDate by remember { mutableStateOf(DateUtil.dueDateForMonth(state.selectedMonth, 5)) }
+    var inlineError by remember { mutableStateOf<String?>(null) }
     val tenantFallback = stringResource(R.string.tenant_fallback)
 
     AlertDialog(
@@ -480,7 +648,7 @@ private fun ManualChargeDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.tenancy_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tenancyOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = tenancyOpen, onDismissRequest = { tenancyOpen = false }) {
                         state.activeTenancies.forEach { t ->
@@ -502,17 +670,16 @@ private fun ManualChargeDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.charge_type_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = typeOpen, onDismissRequest = { typeOpen = false }) {
                         ChargeType.entries.filter { it != ChargeType.RENT }.forEach { ct ->
-                            val isBn = LocalizationHelper.isCurrentLocaleBengali()
-                            val ctLabel = LocalizationHelper.chargeTypeLabel(ct, isBn)
+                            val ctLabel = LocalizationHelper.chargeTypeLabel(ct, isBengali)
                             DropdownMenuItem(
                                 text = { Text(ctLabel) },
                                 onClick = {
                                     selectedType = ct
-                                    description = "$ctLabel - ${DateUtil.formatMonthYear(state.selectedMonth, true)}"
+                                    description = "$ctLabel - $shortMonthLabel"
                                     typeOpen = false
                                 }
                             )
@@ -528,19 +695,23 @@ private fun ManualChargeDialog(
                 )
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { amount = it },
+                    onValueChange = { amount = it; inlineError = null },
                     label = { Text(stringResource(R.string.amount_bdt_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = dueDate,
-                    onValueChange = { dueDate = it },
-                    label = { Text(stringResource(R.string.due_date_label)) },
-                    singleLine = true,
+                DatePickerField(
+                    label = stringResource(R.string.due_date_label),
+                    valueIso = dueDate,
+                    onDateSelected = { dueDate = it; inlineError = null },
+                    isBengali = isBengali,
+                    bengaliNumerals = bengaliNumerals,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (inlineError != null) {
+                    Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         confirmButton = {
@@ -548,7 +719,9 @@ private fun ManualChargeDialog(
                 onClick = {
                     val tId = selectedTenancy?.id ?: return@Button
                     val uTypeId = state.utilityTypes.firstOrNull { it.category == selectedType }?.id
-                    onSave(tId, selectedType, uTypeId, description, amount, dueDate)
+                    onSave(tId, selectedType, uTypeId, description, amount, dueDate) { ok, err ->
+                        if (!ok) inlineError = err
+                    }
                 },
                 enabled = selectedTenancy != null && (MoneyFormatter.parseBdtToPoisha(amount) ?: 0L) > 0L
             ) {
@@ -563,10 +736,23 @@ private fun ManualChargeDialog(
 @Composable
 private fun AddMeterDialog(
     state: BillingUiState,
+    isBengali: Boolean,
     onDismiss: () -> Unit,
-    onSave: (unitId: String, utilityTypeId: String, meterNo: String, rate: String) -> Unit
+    onSave: (
+        unitId: String,
+        utilityTypeId: String,
+        meterNo: String,
+        rate: String,
+        openingReading: String,
+        onResult: (Boolean, String?) -> Unit
+    ) -> Unit
 ) {
-    val activeUnits = remember(state.units) { state.units.filter { it.status != UnitStatus.ARCHIVED } }
+    val activeUnits = remember(state.units, state.selectedPropertyId) {
+        state.units.filter {
+            it.status != UnitStatus.ARCHIVED &&
+                (state.selectedPropertyId == null || it.propertyId == state.selectedPropertyId)
+        }
+    }
     val meteredTypes = remember(state.utilityTypes) { state.utilityTypes }
 
     var selectedUnit by remember { mutableStateOf(activeUnits.firstOrNull()) }
@@ -575,6 +761,8 @@ private fun AddMeterDialog(
     var utilOpen by remember { mutableStateOf(false) }
     var meterNumber by remember { mutableStateOf("") }
     var rateText by remember { mutableStateOf(selectedUtility?.let { MoneyFormatter.formatAmountOnly(it.defaultRatePoishaPerUnit) } ?: "9") }
+    var openingReading by remember { mutableStateOf("") }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -583,7 +771,6 @@ private fun AddMeterDialog(
         title = { Text(stringResource(R.string.register_utility_meter)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val isBn = LocalizationHelper.isCurrentLocaleBengali()
                 ExposedDropdownMenuBox(expanded = unitOpen, onExpandedChange = { unitOpen = !unitOpen }) {
                     OutlinedTextField(
                         value = selectedUnit?.let { stringResource(R.string.unit_display, it.unitNumber) } ?: stringResource(R.string.select_unit),
@@ -591,7 +778,7 @@ private fun AddMeterDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.unit_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = unitOpen, onDismissRequest = { unitOpen = false }) {
                         activeUnits.forEach { u ->
@@ -604,17 +791,17 @@ private fun AddMeterDialog(
                 }
                 ExposedDropdownMenuBox(expanded = utilOpen, onExpandedChange = { utilOpen = !utilOpen }) {
                     OutlinedTextField(
-                        value = selectedUtility?.let { LocalizationHelper.utilityTypeName(it, isBn) } ?: stringResource(R.string.select_utility),
+                        value = selectedUtility?.let { LocalizationHelper.utilityTypeName(it, isBengali) } ?: stringResource(R.string.select_utility),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(stringResource(R.string.utility_type_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = utilOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = utilOpen, onDismissRequest = { utilOpen = false }) {
                         meteredTypes.forEach { ut ->
                             DropdownMenuItem(
-                                text = { Text(LocalizationHelper.utilityTypeName(ut, isBn)) },
+                                text = { Text(LocalizationHelper.utilityTypeName(ut, isBengali)) },
                                 onClick = {
                                     selectedUtility = ut
                                     rateText = MoneyFormatter.formatAmountOnly(ut.defaultRatePoishaPerUnit)
@@ -626,19 +813,31 @@ private fun AddMeterDialog(
                 }
                 OutlinedTextField(
                     value = meterNumber,
-                    onValueChange = { meterNumber = it },
+                    onValueChange = { meterNumber = it; inlineError = null },
                     label = { Text(stringResource(R.string.meter_number_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = rateText,
-                    onValueChange = { rateText = it },
+                    onValueChange = { rateText = it; inlineError = null },
                     label = { Text(stringResource(R.string.rate_per_unit_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = openingReading,
+                    onValueChange = { openingReading = it; inlineError = null },
+                    label = { Text(stringResource(R.string.opening_reading_label)) },
+                    supportingText = { Text(stringResource(R.string.opening_reading_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (inlineError != null) {
+                    Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         confirmButton = {
@@ -646,7 +845,9 @@ private fun AddMeterDialog(
                 onClick = {
                     val uId = selectedUnit?.id ?: return@Button
                     val utId = selectedUtility?.id ?: return@Button
-                    onSave(uId, utId, meterNumber, rateText)
+                    onSave(uId, utId, meterNumber, rateText, openingReading) { ok, err ->
+                        if (!ok) inlineError = err
+                    }
                 },
                 enabled = selectedUnit != null && selectedUtility != null && meterNumber.isNotBlank()
             ) {
@@ -660,11 +861,14 @@ private fun AddMeterDialog(
 @Composable
 private fun MeterReadingDialog(
     meter: UtilityMeter,
+    isBengali: Boolean,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
-    onSave: (readingText: String, readingDateIso: String) -> Unit
+    onSave: (readingText: String, readingDateIso: String, onResult: (Boolean, String?) -> Unit) -> Unit
 ) {
     var reading by remember { mutableStateOf("") }
     var dateIso by remember { mutableStateOf(DateUtil.todayIso()) }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -673,27 +877,41 @@ private fun MeterReadingDialog(
         title = { Text(stringResource(R.string.record_reading_title, meter.meterNumber)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.rate_per_unit_info, MoneyFormatter.formatBdt(meter.ratePoishaPerUnit)), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(
+                        R.string.rate_per_unit_info,
+                        MoneyFormatter.formatBdt(meter.ratePoishaPerUnit, bengaliNumerals = bengaliNumerals)
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 OutlinedTextField(
                     value = reading,
-                    onValueChange = { reading = it },
+                    onValueChange = { reading = it; inlineError = null },
                     label = { Text(stringResource(R.string.current_reading_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text(stringResource(R.string.reading_date_label)) },
-                    singleLine = true,
+                DatePickerField(
+                    label = stringResource(R.string.reading_date_label),
+                    valueIso = dateIso,
+                    onDateSelected = { dateIso = it; inlineError = null },
+                    isBengali = isBengali,
+                    bengaliNumerals = bengaliNumerals,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (inlineError != null) {
+                    Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(reading, dateIso) },
+                onClick = {
+                    onSave(reading, dateIso) { ok, err ->
+                        if (!ok) inlineError = err
+                    }
+                },
                 enabled = (MoneyFormatter.toAsciiDigits(reading.trim()).toLongOrNull() ?: -1L) >= 0L
             ) {
                 Text(stringResource(R.string.bill_reading))
@@ -706,13 +924,15 @@ private fun MeterReadingDialog(
 @Composable
 private fun DiscountWaiverDialog(
     charge: Charge,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
-    onApply: (amount: String, isWaiver: Boolean, reason: String) -> Unit
+    onApply: (amount: String, isWaiver: Boolean, reason: String, onResult: (Boolean, String?) -> Unit) -> Unit
 ) {
     var amount by remember { mutableStateOf(MoneyFormatter.formatAmountOnly(charge.outstandingPoisha)) }
     var isWaiver by remember { mutableStateOf(false) }
     val defaultAdjReason = stringResource(R.string.owner_adjustment_default)
     var reason by remember { mutableStateOf(defaultAdjReason) }
+    var inlineError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -721,10 +941,16 @@ private fun DiscountWaiverDialog(
         title = { Text(stringResource(R.string.apply_discount_or_waiver)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.open_balance_info, MoneyFormatter.formatBdt(charge.outstandingPoisha)), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(
+                        R.string.open_balance_info,
+                        MoneyFormatter.formatBdt(charge.outstandingPoisha, bengaliNumerals = bengaliNumerals)
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { amount = it },
+                    onValueChange = { amount = it; inlineError = null },
                     label = { Text(stringResource(R.string.adjustment_amount_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -740,15 +966,22 @@ private fun DiscountWaiverDialog(
                 }
                 OutlinedTextField(
                     value = reason,
-                    onValueChange = { reason = it },
+                    onValueChange = { reason = it; inlineError = null },
                     label = { Text(stringResource(R.string.reason_label)) },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (inlineError != null) {
+                    Text(inlineError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onApply(amount, isWaiver, reason) },
+                onClick = {
+                    onApply(amount, isWaiver, reason) { ok, err ->
+                        if (!ok) inlineError = err
+                    }
+                },
                 enabled = (MoneyFormatter.parseBdtToPoisha(amount) ?: 0L) > 0L && reason.isNotBlank()
             ) {
                 Text(stringResource(R.string.post_adjustment))

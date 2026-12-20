@@ -27,7 +27,9 @@ data class PropertiesUiState(
     val tenants: List<Tenant> = emptyList(),
     val showArchived: Boolean = false,
     val archivedProperties: List<Property> = emptyList(),
+    val searchQuery: String = "",
     val errorMessage: String? = null,
+    val statusMessage: String? = null,
     val isLoading: Boolean = true
 )
 
@@ -37,7 +39,9 @@ class PropertiesViewModel(
 ) : ViewModel() {
 
     private val showArchived = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val statusMessage = MutableStateFlow<String?>(null)
     private val currentMonth = DateUtil.currentYearMonth()
 
     val uiState: StateFlow<PropertiesUiState> = combine(
@@ -47,7 +51,9 @@ class PropertiesViewModel(
         tenantRepository.observeActiveTenancies(),
         tenantRepository.observeAllTenants(),
         showArchived,
-        errorMessage
+        searchQuery,
+        errorMessage,
+        statusMessage
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val summaries = values[0] as List<PropertyFinancialSummary>
@@ -60,7 +66,9 @@ class PropertiesViewModel(
         @Suppress("UNCHECKED_CAST")
         val tenants = values[4] as List<Tenant>
         val archivedToggle = values[5] as Boolean
-        val err = values[6] as String?
+        val query = values[6] as String
+        val err = values[7] as String?
+        val status = values[8] as String?
 
         PropertiesUiState(
             summaries = summaries,
@@ -69,7 +77,9 @@ class PropertiesViewModel(
             tenants = tenants,
             showArchived = archivedToggle,
             archivedProperties = allProps.filter { it.isArchived },
+            searchQuery = query,
             errorMessage = err,
+            statusMessage = status,
             isLoading = false
         )
     }.stateIn(
@@ -78,8 +88,17 @@ class PropertiesViewModel(
         initialValue = PropertiesUiState()
     )
 
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
+    }
+
+    fun showError(message: String) {
+        errorMessage.value = message
+    }
+
     fun clearError() {
         errorMessage.value = null
+        statusMessage.value = null
     }
 
     fun toggleShowArchived(show: Boolean) {
@@ -92,12 +111,22 @@ class PropertiesViewModel(
         address: String,
         propertyType: String,
         description: String,
-        imageUri: String?
+        imageUri: String?,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         viewModelScope.launch {
             runCatching {
                 portfolioRepository.saveProperty(id, name, address, propertyType, description, imageUri)
-            }.onFailure { errorMessage.value = it.message }
+            }.onSuccess {
+                onResult(true, null)
+            }.onFailure {
+                val msg = it.message ?: LocalizationHelper.localizedMsg(
+                    "Failed to save property",
+                    "প্রপার্টি সংরক্ষণ করা যায়নি"
+                )
+                errorMessage.value = msg
+                onResult(false, msg)
+            }
         }
     }
 
@@ -106,6 +135,21 @@ class PropertiesViewModel(
             runCatching {
                 portfolioRepository.archiveProperty(propertyId, archived)
             }.onFailure { errorMessage.value = it.message }
+        }
+    }
+
+    fun archiveUnit(unitId: String) {
+        viewModelScope.launch {
+            runCatching {
+                portfolioRepository.archiveUnit(unitId)
+            }.onSuccess {
+                statusMessage.value = LocalizationHelper.localizedMsg(
+                    "Unit archived.",
+                    "ইউনিট আর্কাইভ হয়েছে।"
+                )
+            }.onFailure {
+                errorMessage.value = it.message
+            }
         }
     }
 
@@ -119,14 +163,16 @@ class PropertiesViewModel(
         bathrooms: Int,
         rentText: String,
         status: UnitStatus,
-        notes: String
+        notes: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         val rentPoisha = MoneyFormatter.parseBdtToPoisha(rentText)
-        if (rentPoisha == null) {
-            errorMessage.value = LocalizationHelper.localizedMsg(
+        if (rentPoisha == null || rentPoisha <= 0L) {
+            val msg = LocalizationHelper.localizedMsg(
                 "Enter a valid monthly rent amount",
                 "সঠিক মাসিক ভাড়ার পরিমাণ লিখুন"
             )
+            onResult(false, msg)
             return
         }
         viewModelScope.launch {
@@ -143,7 +189,16 @@ class PropertiesViewModel(
                     status = status,
                     notes = notes
                 )
-            }.onFailure { errorMessage.value = it.message }
+            }.onSuccess {
+                onResult(true, null)
+            }.onFailure {
+                val msg = it.message ?: LocalizationHelper.localizedMsg(
+                    "Failed to save unit",
+                    "ইউনিট সংরক্ষণ করা যায়নি"
+                )
+                errorMessage.value = msg
+                onResult(false, msg)
+            }
         }
     }
 
@@ -164,29 +219,39 @@ class PropertiesViewModel(
         depositText: String,
         dueDay: Int,
         agreementNumber: String?,
-        notes: String
+        notes: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         val rentPoisha = MoneyFormatter.parseBdtToPoisha(rentText)
         val depositPoisha = MoneyFormatter.parseBdtToPoisha(depositText.ifBlank { "0" })
         if (rentPoisha == null || rentPoisha <= 0L) {
-            errorMessage.value = LocalizationHelper.localizedMsg(
-                "Enter a valid positive monthly rent",
-                "সঠিক ধনাত্মক মাসিক ভাড়া লিখুন"
+            onResult(
+                false,
+                LocalizationHelper.localizedMsg(
+                    "Enter a valid positive monthly rent",
+                    "সঠিক ধনাত্মক মাসিক ভাড়া লিখুন"
+                )
             )
             return
         }
-        if (depositPoisha == null) {
-            errorMessage.value = LocalizationHelper.localizedMsg(
-                "Enter a valid security deposit amount",
-                "সঠিক জামানতের পরিমাণ লিখুন"
+        if (depositPoisha == null || depositPoisha < 0L) {
+            onResult(
+                false,
+                LocalizationHelper.localizedMsg(
+                    "Enter a valid security deposit amount",
+                    "সঠিক জামানতের পরিমাণ লিখুন"
+                )
             )
             return
         }
         val normalizedStartIso = DateUtil.normalizeIsoDateOrNull(startDateIso)
         if (normalizedStartIso == null) {
-            errorMessage.value = LocalizationHelper.localizedMsg(
-                "Enter a valid start date (YYYY-MM-DD)",
-                "সঠিক শুরুর তারিখ লিখুন (YYYY-MM-DD)"
+            onResult(
+                false,
+                LocalizationHelper.localizedMsg(
+                    "Enter a valid start date",
+                    "সঠিক শুরুর তারিখ নির্বাচন করুন"
+                )
             )
             return
         }
@@ -194,17 +259,23 @@ class PropertiesViewModel(
             null
         } else {
             DateUtil.normalizeIsoDateOrNull(endDateIso) ?: run {
-                errorMessage.value = LocalizationHelper.localizedMsg(
-                    "Enter a valid end date (YYYY-MM-DD)",
-                    "সঠিক শেষ তারিখ লিখুন (YYYY-MM-DD)"
+                onResult(
+                    false,
+                    LocalizationHelper.localizedMsg(
+                        "Enter a valid end date",
+                        "সঠিক শেষ তারিখ নির্বাচন করুন"
+                    )
                 )
                 return
             }
         }
         if (normalizedEndIso != null && normalizedEndIso < normalizedStartIso) {
-            errorMessage.value = LocalizationHelper.localizedMsg(
-                "End date cannot be earlier than start date",
-                "শেষ তারিখ শুরুর তারিখের আগে হতে পারবে না"
+            onResult(
+                false,
+                LocalizationHelper.localizedMsg(
+                    "End date cannot be earlier than start date",
+                    "শেষ তারিখ শুরুর তারিখের আগে হতে পারবে না"
+                )
             )
             return
         }
@@ -221,7 +292,16 @@ class PropertiesViewModel(
                     agreementNumber = agreementNumber,
                     agreementNotes = notes
                 )
-            }.onFailure { errorMessage.value = it.message }
+            }.onSuccess {
+                onResult(true, null)
+            }.onFailure {
+                val msg = it.message ?: LocalizationHelper.localizedMsg(
+                    "Failed to create tenancy",
+                    "ভাড়া চুক্তি তৈরি করা যায়নি"
+                )
+                errorMessage.value = msg
+                onResult(false, msg)
+            }
         }
     }
 }

@@ -44,6 +44,13 @@ class PaymentsViewModel(
     private val statusMessage = MutableStateFlow<String?>(null)
     private val _lastPostedJournalEntryId = MutableStateFlow<String?>(null)
     val lastPostedJournalEntryId: StateFlow<String?> = _lastPostedJournalEntryId
+    private var isBengali: Boolean = false
+    private var bengaliNumerals: Boolean = false
+
+    fun setLanguagePrefs(isBengali: Boolean, bengaliNumerals: Boolean) {
+        this.isBengali = isBengali
+        this.bengaliNumerals = bengaliNumerals
+    }
 
     val uiState: StateFlow<PaymentsUiState> = combine(
         tenantRepository.observeAllTenantSummaries(),
@@ -106,13 +113,15 @@ class PaymentsViewModel(
         methodCode: String,
         referenceNumber: String,
         transactionDateIso: String,
-        notes: String
+        notes: String,
+        explicitAllocations: Map<String, Long>? = null
     ) {
         val amountPoisha = MoneyFormatter.parseBdtToPoisha(amountText)
         if (amountPoisha == null || amountPoisha <= 0L) {
             errorMessage.value = LocalizationHelper.localizedMsg(
                 "Enter a valid positive payment amount",
-                "সঠিক ধনাত্মক পেমেন্টের পরিমাণ লিখুন"
+                "সঠিক ধনাত্মক পেমেন্টের পরিমাণ লিখুন",
+                isBengali
             )
             return
         }
@@ -120,9 +129,21 @@ class PaymentsViewModel(
         if (normalizedDateIso == null) {
             errorMessage.value = LocalizationHelper.localizedMsg(
                 "Enter a valid date (YYYY-MM-DD)",
-                "সঠিক তারিখ লিখুন (YYYY-MM-DD)"
+                "সঠিক তারিখ লিখুন (YYYY-MM-DD)",
+                isBengali
             )
             return
+        }
+        if (!explicitAllocations.isNullOrEmpty()) {
+            val allocSum = explicitAllocations.values.sum()
+            if (allocSum > amountPoisha) {
+                errorMessage.value = LocalizationHelper.localizedMsg(
+                    "Selected bill allocations exceed the payment amount.",
+                    "নির্বাচিত বিলের যোগফল পেমেন্টের পরিমাণের চেয়ে বেশি।",
+                    isBengali
+                )
+                return
+            }
         }
         viewModelScope.launch {
             runCatching {
@@ -134,33 +155,50 @@ class PaymentsViewModel(
                     referenceNumber = referenceNumber,
                     transactionDateIso = normalizedDateIso,
                     notes = notes,
-                    explicitAllocations = null,
+                    explicitAllocations = explicitAllocations?.takeIf { it.isNotEmpty() },
                     idempotencyKey = UUID.randomUUID().toString()
                 )
             }.onSuccess { posted ->
                 _lastPostedJournalEntryId.value = posted.journalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Posted ${posted.receiptNumber}",
-                    "${posted.receiptNumber} পোস্ট হয়েছে"
+                    "${posted.receiptNumber} পোস্ট হয়েছে",
+                    isBengali
                 )
             }.onFailure {
-                errorMessage.value = it.message
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg(
+                    "Failed to post payment",
+                    "পেমেন্ট পোস্ট করা যায়নি",
+                    isBengali
+                )
             }
         }
     }
 
     fun reversePayment(paymentId: String, reason: String) {
         viewModelScope.launch {
+            val safeReason = reason.trim().ifBlank {
+                LocalizationHelper.localizedMsg(
+                    "Owner correction reversal",
+                    "মালিকের সংশোধনী রিভার্সাল",
+                    isBengali
+                )
+            }
             runCatching {
-                paymentRepository.reversePayment(paymentId, reason)
+                paymentRepository.reversePayment(paymentId, safeReason)
             }.onSuccess { reversalEntryId ->
                 _lastPostedJournalEntryId.value = reversalEntryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Payment reversed with offsetting journal entry",
-                    "সংশোধনী জার্নালের মাধ্যমে পেমেন্ট রিভার্স হয়েছে"
+                    "সংশোধনী জার্নালের মাধ্যমে পেমেন্ট রিভার্স হয়েছে",
+                    isBengali
                 )
             }.onFailure {
-                errorMessage.value = it.message
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg(
+                    "Failed to reverse payment",
+                    "পেমেন্ট রিভার্স করা যায়নি",
+                    isBengali
+                )
             }
         }
     }
@@ -177,11 +215,16 @@ class PaymentsViewModel(
             }.onSuccess { entryId ->
                 _lastPostedJournalEntryId.value = entryId
                 statusMessage.value = LocalizationHelper.localizedMsg(
-                    "Applied advance credit (${MoneyFormatter.formatBdt(amountPoisha)})",
-                    "অগ্রিম জমা সমন্বয় হয়েছে (${MoneyFormatter.formatBdt(amountPoisha, bengaliNumerals = true)})"
+                    "Applied advance credit (${MoneyFormatter.formatBdt(amountPoisha, bengaliNumerals = bengaliNumerals)})",
+                    "অগ্রিম জমা সমন্বয় হয়েছে (${MoneyFormatter.formatBdt(amountPoisha, bengaliNumerals = bengaliNumerals)})",
+                    isBengali
                 )
             }.onFailure {
-                errorMessage.value = it.message
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg(
+                    "Failed to apply advance",
+                    "অগ্রিম সমন্বয় করা যায়নি",
+                    isBengali
+                )
             }
         }
     }

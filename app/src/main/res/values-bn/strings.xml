@@ -6,7 +6,7 @@
     <string name="nav_tenants">ভাড়াটিয়া</string>
     <string name="nav_ledger">খতিয়ান</string>
     <string name="nav_more">আরও</string>
-    <string name="offline_encrypted">অফলাইন • এনক্রিপ্টেড</string>
+    <string name="offline_encrypted">অফলাইন • লোকাল</string>
     <string name="collect">আদায়</string>
     <string name="due_reminders">বকেয়া রিমাইন্ডার</string>
     <string name="portfolio_overview">পোর্টফোলিও সারসংক্ষেপ</string>
@@ -33,6 +33,7 @@
     <string name="expense_short">খরচ</string>
     <string name="monthly_billing">মাসিক বিলিং</string>
     <string name="billing_short">ভাড়া ও বিল</string>
+    <string name="billing_compact">বিল</string>
     <string name="deposits_short">জামানত</string>
     <string name="reports_short">রিপোর্ট</string>
     <string name="property_expenses">প্রপার্টি খরচ</string>
@@ -115,13 +116,13 @@
     <string name="clear_business_confirm_title">সব ব্যবসায়িক ডাটা মুছে ফেলবেন?</string>
     <string name="clear_business_confirm_msg">এটি এই ডিভাইসের সব প্রপার্টি, ভাড়াটিয়া ও লেনদেন স্থায়ীভাবে মুছে ফেলবে। নিরাপদ রাখতে আগে ব্যাকআপ করে নিতে পারেন।</string>
     <string name="clear_all">সব মুছুন</string>
-    <string name="about_body">রেন্টলেজার একটি ওপেন সোর্স, ১০০% অফলাইন রেন্টাল ম্যানেজমেন্ট এবং ডাবল-এন্ট্রি অ্যাকাউন্টিং অ্যাপ্লিকেশন (Apache License 2.0).\n\nসকল আর্থিক হিসাব পয়সা নিখুঁত (১ টাকা = ১০০ পয়সা) এবং ডেবিট == ক্রেডিট নিশ্চিত করে।</string>
+    <string name="about_body">রেন্টলেজার একটি ওপেন সোর্স, ১০০% অফলাইন রেন্টাল ম্যানেজমেন্ট এবং ডাবল-এন্ট্রি অ্যাকাউন্টিং অ্যাপ্লিকেশন (Apache License 2.0)।\n\nসকল আর্থিক হিসাব পয়সা নিখুঁত (১ টাকা = ১০০ পয়সা) এবং ডেবিট == ক্রেডিট নিশ্চিত করে।</string>
 
     <!-- Properties & Tenants UI Strings (Bengali) -->
     <string name="add">যোগ করুন</string>
     <string name="occupied">ভাড়া দেওয়া</string>
     <string name="vacant">খালি</string>
-    <string name="maintenance">মেরামতধীন</string>
+    <string name="maintenance">মেরামতাধীন</string>
     <string name="no_properties_added">কোনো প্রপার্টি যোগ করা হয়নি</string>
     <string name="no_properties_desc">ইউনিট, চুক্তি এবং হিসাব পরিচালনার জন্য আপনার প্রথম প্রপার্টি যোগ করুন।</string>
     <string name="add_property">প্রপার্টি যোগ করুন</string>
@@ -244,9 +245,9 @@
     <string name="attach_receipt_photo">রসিদের ছবি যুক্ত করুন</string>
     <string name="receipt_attached_change">রসিদ সংযুক্ত (পরিবর্তন)</string>
     <string name="post_immediately">সরাসরি খতিয়ানে পোস্ট করুন</string>
-    <string name="save_draft">ড্রাফট সংরক্ষণ</string>
+    <string name="save_draft">খসড়া সংরক্ষণ</string>
     <string name="post_expense">খরচ পোস্ট করুন</string>
-    <string name="edit_draft_expense">ড্রাফট খরচ সম্পাদনা</string>
+    <string name="edit_draft_expense">খসড়া খরচ সম্পাদনা</string>
     <string name="reverse_expense_title">খরচটি রিভার্স করবেন?</string>
     <string name="reverse_expense_msg">এটি এই খরচের বিপরীতে একটি সংশোধনী এন্ট্রি পোস্ট করবে এবং ক্যাশ/ব্যাংক ব্যালেন্স সমন্বয় করবে।</string>
     <string name="general_portfolio">সাধারণ পোর্টফোলিও</string>
@@ -395,7 +396,7 @@
     <string name="unit_label">ইউনিট*</string>
     <string name="utility_type_label">ইউটিলিটির ধরন*</string>
     <string name="unit_display">ইউনিট %1$s</string>
-    <string name="net_amount_label">নীট: %1$s</string>
+    <string name="net_amount_label">নিট: %1$s</string>
     <string name="ok_label">ঠিক আছে</string>
     <string name="last_6_billing_months">বিগত ৬ মাসের হিসাব</string>
 
@@ -439,7 +440,7 @@
     <string name="tenant_fallback">ভাড়াটিয়া</string>
     <string name="floor_prefix">তলা %1$s</string>
     <string name="area_sqft_suffix">%1$d বর্গফুট</string>
-    <string name="add_tenant_first_msg">ইউনিট বরাদ্দ করার আগে অনুগ্রহ করে ভাড়াটিয়া ট্যাব থেকে একটি ভাড়াটিয়া যোগ করুন।</string>
+    <string name="add_tenant_first_msg">ইউনিট বরাদ্দ করার আগে অনুগ্রহ করে ভাড়াটিয়া ট্যাব থেকে একজন ভাড়াটিয়া যোগ করুন।</string>
     <string name="tenant_required">ভাড়াটিয়া*</string>
 
     <!-- Billing, Deposits, Expenses, Payments, Ledger, Reminders, Biometric Strings (Bengali) -->
@@ -529,4 +530,65 @@
     <string name="annual_rent">বার্ষিক ভাড়া</string>
     <string name="status_settled">নিষ্পত্তিকৃত</string>
     <string name="active_tenancies_count">%1$dটি সক্রিয় ভাড়া চুক্তি</string>
+
+    <!-- New UX, Security, Reversal & Accessibility Strings (Bengali) -->
+    <string name="pick_date">তারিখ নির্বাচন করুন</string>
+    <string name="clear_date">তারিখ মুছুন</string>
+    <string name="show_secret">দেখান</string>
+    <string name="hide_secret">লুকান</string>
+    <string name="current_pin_label">বর্তমান পিন</string>
+    <string name="change_pin">পিন পরিবর্তন করুন</string>
+    <string name="pin_lockout_msg">অনেকবার ভুল পিন দেওয়া হয়েছে। %1$s সেকেন্ড পরে আবার চেষ্টা করুন।</string>
+    <string name="pin_attempts_remaining">লক হওয়ার আগে আর %1$s বার চেষ্টা করা যাবে</string>
+    <string name="password_mismatch">পাসওয়ার্ড দুটি মেলেনি</string>
+    <string name="opening_reading_label">প্রারম্ভিক / বর্তমান মিটার রিডিং (ঐচ্ছিক)</string>
+    <string name="opening_reading_hint">চালু মিটারে পূর্বের ইউনিটের ভুল বিল আসা রোধ করে</string>
+    <string name="reverse_charge_action">বিল বাতিল (রিভার্স)</string>
+    <string name="reverse_charge_title">এই বিলটি বাতিল (রিভার্স) করবেন?</string>
+    <string name="reverse_charge_msg">এটি একটি বিপরীতমুখী সংশোধনী জার্নাল এন্ট্রি তৈরি করবে এবং বিলটি বাতিল হিসেবে চিহ্নিত করবে।</string>
+    <string name="reversal_reason_label">বাতিলের কারণ</string>
+    <string name="edit_tenancy">চুক্তি সম্পাদনা</string>
+    <string name="archive_unit">ইউনিট আর্কাইভ</string>
+    <string name="archive_unit_title">ইউনিটটি আর্কাইভ করবেন?</string>
+    <string name="archive_unit_msg">এই ইউনিটের পূর্বের সকল হিসাব ও রেকর্ড সুরক্ষিত থাকবে।</string>
+    <string name="search_properties_hint">নাম বা ঠিকানা দিয়ে প্রপার্টি খুঁজুন…</string>
+    <string name="search_deposits_hint">ভাড়াটিয়া, প্রপার্টি বা ইউনিট দিয়ে খুঁজুন…</string>
+    <string name="all_time_suffix">সর্বমোট</string>
+    <string name="call_tenant">কল</string>
+    <string name="sms_tenant">SMS</string>
+    <string name="view_photo">ছবি দেখুন</string>
+    <string name="view_receipt">রসিদ দেখুন</string>
+    <string name="photo_save_failed">নির্বাচিত ছবিটি সংরক্ষণ করা যায়নি। অন্য একটি ছবি চেষ্টা করুন।</string>
+    <string name="save_to_device">ডিভাইসে সংরক্ষণ</string>
+    <string name="allocate_specific_bills">নির্দিষ্ট বিল বেছে নিন (ঐচ্ছিক)</string>
+    <string name="manual_allocation_hint">ফাঁকা রাখলে পুরনো বকেয়া অনুযায়ী স্বয়ংক্রিয় বণ্টন (FIFO) হবে।</string>
+    <string name="total_required_deposit">প্রয়োজনীয় মোট জামানত</string>
+    <string name="show_archived_tenants">আর্কাইভ করা ভাড়াটিয়া</string>
+    <string name="no_active_tenancies_hint">মাসিক বিল তৈরির জন্য খালি ইউনিটে একজন ভাড়াটিয়া যুক্ত করুন।</string>
+    <string name="open_reminder_action">দেখুন</string>
+    <string name="filter_unassigned">ইউনিটহীন</string>
+    <string name="backup_aes_note">ব্যাকআপ AES-256-GCM এনক্রিপ্টেড</string>
+    <string name="date_format_label">তারিখ প্রদর্শনের ধরন</string>
+    <string name="reverse_advance_action">অগ্রিম সমন্বয় বাতিল</string>
+    <string name="reverse_advance_title">অগ্রিম সমন্বয়টি বাতিল করবেন?</string>
+    <string name="reverse_advance_msg">সমন্বয়কৃত টাকা ভাড়াটিয়ার অগ্রিম হিসাবে ফিরে যাবে এবং বিলটি পুনরায় বকেয়া হবে।</string>
+    <string name="clear_search">সার্চ মুছুন</string>
+    <string name="reset_filters">ফিল্টার মুছুন</string>
+    <string name="no_matching_results">কোনো মিল পাওয়া যায়নি</string>
+    <string name="no_matching_properties_desc">আপনার সার্চের সাথে মিলে এমন কোনো প্রপার্টি নেই।</string>
+    <string name="no_matching_tenants_desc">আপনার সার্চ বা ফিল্টারের সাথে মিলে এমন কোনো ভাড়াটিয়া নেই।</string>
+    <string name="no_matching_deposits_desc">আপনার সার্চ বা ফিল্টারের সাথে মিলে এমন কোনো জামানত হিসাব নেই।</string>
+    <string name="no_matching_ledger_desc">আপনার সার্চ বা ফিল্টারের সাথে মিলে এমন কোনো হিসাব নেই।</string>
+    <string name="confirm_pin_label">পিন নিশ্চিত করুন</string>
+    <string name="pin_mismatch">পিন দুটি মেলেনি</string>
+    <string name="backup_password_lost_warning">সতর্কতা: এই পাসওয়ার্ড ভুলে গেলে ব্যাকআপটি আর পুনরুদ্ধার করা সম্ভব হবে না।</string>
+    <string name="optional_details_section">অতিরিক্ত তথ্য (ঐচ্ছিক)</string>
+    <string name="change_tenant">পরিবর্তন</string>
+    <string name="matching_tenants_count">%1$sটি পাওয়া গেছে</string>
+    <string name="open_receipt_share">রসিদ</string>
+    <string name="search_ledger_hint">বিবরণ, এন্ট্রি নং বা হিসাব খুঁজুন…</string>
+    <string name="all_months">সব মাস</string>
+    <string name="tap_bar_hint">সঠিক টাকার অঙ্ক দেখতে যেকোনো মাসের বারে ট্যাপ করুন</string>
+    <string name="tap_to_collect_hint">আদায় করতে ট্যাপ করুন</string>
+    <string name="tap_to_add_expense_hint">খরচ যোগে ট্যাপ করুন</string>
 </resources>

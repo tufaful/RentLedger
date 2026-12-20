@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,8 +25,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -51,9 +58,12 @@ import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
+import com.example.core.designsystem.AppSpacing
+import com.example.core.designsystem.DatePickerField
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
@@ -63,6 +73,7 @@ import com.example.domain.model.DepositAccount
 import com.example.domain.model.TenancyStatus
 
 private enum class DepositActionType { RECEIVE, APPLY_CHARGE, DEDUCT, REFUND }
+private enum class DepositStatusFilter { ALL, ACTIVE, ENDED }
 
 @Composable
 fun SecurityDepositScreen(
@@ -73,7 +84,16 @@ fun SecurityDepositScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val postedEntryId by viewModel.lastPostedJournalEntryId.collectAsStateWithLifecycle()
+    val isBn = LocalizationHelper.isCurrentLocaleBengali()
+    val datePattern = LocalDatePattern.current
     var activeAction by remember { mutableStateOf<Pair<DepositAccount, DepositActionType>?>(null) }
+    var dialogError by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf(DepositStatusFilter.ALL) }
+
+    LaunchedEffect(isBn, bengaliNumerals) {
+        viewModel.setLanguagePrefs(isBn, bengaliNumerals)
+    }
 
     LaunchedEffect(postedEntryId) {
         postedEntryId?.let { id ->
@@ -84,10 +104,32 @@ fun SecurityDepositScreen(
 
     val tenancyMap = remember(state.tenancies) { state.tenancies.associateBy { it.id } }
     val tenantMap = remember(state.tenants) { state.tenants.associateBy { it.id } }
+    val propertyMap = remember(state.properties) { state.properties.associateBy { it.id } }
     val unitMap = remember(state.units) { state.units.associateBy { it.id } }
 
     val totalHeld = state.deposits.sumOf { it.heldBalancePoisha }
     val totalRequired = state.deposits.sumOf { it.requiredAmountPoisha }
+    val filteredDeposits = remember(state.deposits, tenancyMap, tenantMap, propertyMap, unitMap, searchQuery, statusFilter) {
+        val q = searchQuery.trim()
+        state.deposits.filter { acc ->
+            val tenancy = tenancyMap[acc.tenancyId]
+            val isClosed = tenancy?.status == TenancyStatus.ENDED || tenancy?.status == TenancyStatus.TERMINATED
+            val matchesStatus = when (statusFilter) {
+                DepositStatusFilter.ALL -> true
+                DepositStatusFilter.ACTIVE -> !isClosed
+                DepositStatusFilter.ENDED -> isClosed
+            }
+            if (!matchesStatus) return@filter false
+            if (q.isEmpty()) return@filter true
+            val tenantName = tenantMap[acc.tenantId]?.fullName.orEmpty()
+            val unit = tenancy?.let { unitMap[it.unitId] }
+            val unitNumber = unit?.unitNumber.orEmpty()
+            val propName = unit?.let { propertyMap[it.propertyId]?.name }.orEmpty()
+            tenantName.contains(q, ignoreCase = true) ||
+                unitNumber.contains(q, ignoreCase = true) ||
+                propName.contains(q, ignoreCase = true)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -107,7 +149,7 @@ fun SecurityDepositScreen(
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
@@ -115,8 +157,8 @@ fun SecurityDepositScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
             ) {
                 item {
                     Surface(
@@ -125,13 +167,28 @@ fun SecurityDepositScreen(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.total_deposit_liability_title), style = MaterialTheme.typography.labelMedium)
                             Text(
                                 text = MoneyFormatter.formatBdt(totalHeld, bengaliNumerals = bengaliNumerals),
                                 style = MaterialTheme.typography.displaySmall,
                                 modifier = Modifier.testTag("total_deposit_liability")
                             )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.total_required_deposit),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                MoneyText(
+                                    formatted = MoneyFormatter.formatBdt(totalRequired, bengaliNumerals = bengaliNumerals),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                             Text(
                                 text = stringResource(R.string.deposit_liability_note),
                                 style = MaterialTheme.typography.bodySmall
@@ -140,19 +197,85 @@ fun SecurityDepositScreen(
                     }
                 }
 
-                if (state.deposits.isEmpty()) {
+                if (state.deposits.isNotEmpty()) {
                     item {
-                        EmptyStateView(
-                            icon = Icons.Filled.VerifiedUser,
-                            title = stringResource(R.string.no_deposit_accounts),
-                            description = stringResource(R.string.no_deposit_accounts_desc)
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text(stringResource(R.string.search_deposits_hint)) },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                trailingIcon = if (searchQuery.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
+                                        }
+                                    }
+                                } else null,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("search_deposits_input")
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = statusFilter == DepositStatusFilter.ALL,
+                                    onClick = { statusFilter = DepositStatusFilter.ALL },
+                                    label = { Text(stringResource(R.string.filter_all)) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                )
+                                FilterChip(
+                                    selected = statusFilter == DepositStatusFilter.ACTIVE,
+                                    onClick = { statusFilter = DepositStatusFilter.ACTIVE },
+                                    label = { Text(stringResource(R.string.status_active)) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                )
+                                FilterChip(
+                                    selected = statusFilter == DepositStatusFilter.ENDED,
+                                    onClick = { statusFilter = DepositStatusFilter.ENDED },
+                                    label = { Text(stringResource(R.string.status_ended)) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (filteredDeposits.isEmpty()) {
+                    item {
+                        val hasFilter = searchQuery.isNotBlank() || statusFilter != DepositStatusFilter.ALL
+                        if (state.deposits.isNotEmpty() && hasFilter) {
+                            EmptyStateView(
+                                icon = Icons.Filled.Search,
+                                title = stringResource(R.string.no_matching_results),
+                                description = stringResource(R.string.no_matching_deposits_desc),
+                                actionLabel = stringResource(R.string.reset_filters),
+                                onAction = {
+                                    searchQuery = ""
+                                    statusFilter = DepositStatusFilter.ALL
+                                }
+                            )
+                        } else {
+                            EmptyStateView(
+                                icon = Icons.Filled.VerifiedUser,
+                                title = stringResource(R.string.no_deposit_accounts),
+                                description = stringResource(R.string.no_deposit_accounts_desc)
+                            )
+                        }
                     }
                 } else {
-                    items(state.deposits, key = { it.id }) { acc ->
+                    items(filteredDeposits, key = { it.id }) { acc ->
                         val tenancy = tenancyMap[acc.tenancyId]
                         val tenant = tenantMap[acc.tenantId]
                         val unit = tenancy?.let { unitMap[it.unitId] }
+                        val propName = unit?.let { propertyMap[it.propertyId]?.name }
                         val tenantCharges = state.openCharges.filter { it.tenancyId == acc.tenancyId }
 
                         LedgerCard {
@@ -164,9 +287,10 @@ fun SecurityDepositScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tenant?.fullName ?: stringResource(R.string.tenant_fallback), style = MaterialTheme.typography.titleMedium)
                                     val unitDisplay = unit?.unitNumber?.let { stringResource(R.string.unit_display, it) } ?: stringResource(R.string.unit_fallback)
+                                    val propPart = propName?.let { "$it • " } ?: ""
                                     val statusDisplay = tenancy?.status?.let { LocalizationHelper.tenancyStatusLabel(it) } ?: ""
                                     Text(
-                                        "$unitDisplay • $statusDisplay",
+                                        "$propPart$unitDisplay • $statusDisplay",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -207,42 +331,57 @@ fun SecurityDepositScreen(
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
-                                    onClick = { activeAction = acc to DepositActionType.RECEIVE },
+                                    onClick = {
+                                        dialogError = null
+                                        activeAction = acc to DepositActionType.RECEIVE
+                                    },
                                     shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(stringResource(R.string.receive_deposit))
+                                    Text(stringResource(R.string.receive_deposit), maxLines = 1)
                                 }
-                                OutlinedButton(
-                                    onClick = { activeAction = acc to DepositActionType.DEDUCT },
-                                    enabled = acc.heldBalancePoisha > 0L,
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.weight(1f)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(stringResource(R.string.deduct_deposit))
-                                }
-                                OutlinedButton(
-                                    onClick = { activeAction = acc to DepositActionType.REFUND },
-                                    enabled = acc.heldBalancePoisha > 0L,
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(stringResource(R.string.refund_deposit))
+                                    OutlinedButton(
+                                        onClick = {
+                                            dialogError = null
+                                            activeAction = acc to DepositActionType.DEDUCT
+                                        },
+                                        enabled = acc.heldBalancePoisha > 0L,
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.deduct_deposit), maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            dialogError = null
+                                            activeAction = acc to DepositActionType.REFUND
+                                        },
+                                        enabled = acc.heldBalancePoisha > 0L,
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.refund_deposit), maxLines = 1)
+                                    }
                                 }
                             }
                             if (acc.heldBalancePoisha > 0L && tenantCharges.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
+                                val countLabel = LocalizationHelper.toDisplayDigits(tenantCharges.size.toString(), bengaliNumerals)
                                 OutlinedButton(
-                                    onClick = { activeAction = acc to DepositActionType.APPLY_CHARGE },
+                                    onClick = {
+                                        dialogError = null
+                                        activeAction = acc to DepositActionType.APPLY_CHARGE
+                                    },
                                     shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("${stringResource(R.string.apply_to_open_charge)} (${tenantCharges.size})")
+                                    Text("${stringResource(R.string.apply_to_open_charge)} ($countLabel)")
                                 }
                             }
                         }
@@ -271,8 +410,8 @@ fun SecurityDepositScreen(
                                     ) {
                                         val isBn = LocalizationHelper.isCurrentLocaleBengali()
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("${LocalizationHelper.depositTxLabel(tx.transactionType)} • ${LocalizationHelper.paymentMethodLabel(tx.paymentMethodCode, isBn)}", style = MaterialTheme.typography.titleSmall)
-                                            Text("${DateUtil.formatDisplayDate(tx.transactionDateIso)} • ${tx.description}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("${LocalizationHelper.depositTxLabel(tx.transactionType, isBn)} • ${LocalizationHelper.paymentMethodLabel(tx.paymentMethodCode, isBn)}", style = MaterialTheme.typography.titleSmall)
+                                            Text("${DateUtil.formatDisplayDate(tx.transactionDateIso, pattern = datePattern, isBengali = isBn, bengaliNumerals = bengaliNumerals)} • ${tx.description}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         MoneyText(MoneyFormatter.formatBdt(tx.amountPoisha, bengaliNumerals = bengaliNumerals), style = MonoTextStyles.Small)
                                     }
@@ -294,18 +433,31 @@ fun SecurityDepositScreen(
             actionType = actionType,
             paymentMethodCodes = state.paymentMethods.map { it.code }.ifEmpty { listOf("CASH", "BANK", "BKASH") },
             openCharges = state.openCharges.filter { it.tenancyId == acc.tenancyId },
-            onDismiss = { activeAction = null },
+            isBn = isBn,
+            bengaliNumerals = bengaliNumerals,
+            inlineError = dialogError,
+            onDismiss = {
+                dialogError = null
+                activeAction = null
+            },
             onSubmit = { amountText, methodCode, chargeId, dateIso, desc ->
-                when (actionType) {
-                    DepositActionType.RECEIVE -> viewModel.receiveDeposit(acc.tenancyId, amountText, methodCode, dateIso, desc)
-                    DepositActionType.APPLY_CHARGE -> if (chargeId != null) viewModel.applyToCharge(acc.tenancyId, chargeId, amountText, dateIso, desc)
-                    DepositActionType.DEDUCT -> viewModel.deductDeposit(acc.tenancyId, amountText, dateIso, desc)
-                    DepositActionType.REFUND -> {
-                        val full = (MoneyFormatter.parseBdtToPoisha(amountText) ?: 0L) == acc.heldBalancePoisha
-                        viewModel.refundDeposit(acc.tenancyId, amountText, methodCode, dateIso, full, desc)
+                dialogError = null
+                val callback: (Boolean, String?) -> Unit = { ok, err ->
+                    if (ok) {
+                        activeAction = null
+                    } else {
+                        dialogError = err
                     }
                 }
-                activeAction = null
+                when (actionType) {
+                    DepositActionType.RECEIVE -> viewModel.receiveDeposit(acc.tenancyId, amountText, methodCode, dateIso, desc, callback)
+                    DepositActionType.APPLY_CHARGE -> if (chargeId != null) viewModel.applyToCharge(acc.tenancyId, chargeId, amountText, dateIso, desc, callback)
+                    DepositActionType.DEDUCT -> viewModel.deductDeposit(acc.tenancyId, amountText, dateIso, desc, callback)
+                    DepositActionType.REFUND -> {
+                        val full = (MoneyFormatter.parseBdtToPoisha(amountText) ?: 0L) == acc.heldBalancePoisha
+                        viewModel.refundDeposit(acc.tenancyId, amountText, methodCode, dateIso, full, desc, callback)
+                    }
+                }
             }
         )
     }
@@ -318,6 +470,9 @@ private fun DepositActionDialog(
     actionType: DepositActionType,
     paymentMethodCodes: List<String>,
     openCharges: List<Charge>,
+    isBn: Boolean,
+    bengaliNumerals: Boolean,
+    inlineError: String?,
     onDismiss: () -> Unit,
     onSubmit: (amountText: String, methodCode: String, chargeId: String?, dateIso: String, desc: String) -> Unit
 ) {
@@ -354,21 +509,24 @@ private fun DepositActionDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${stringResource(R.string.currently_held_label)}: ${MoneyFormatter.formatBdt(account.heldBalancePoisha)}", style = MaterialTheme.typography.bodySmall)
+                Text("${stringResource(R.string.currently_held_label)}: ${MoneyFormatter.formatBdt(account.heldBalancePoisha, bengaliNumerals = bengaliNumerals)}", style = MaterialTheme.typography.bodySmall)
+                if (inlineError != null) {
+                    Text(inlineError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 if (actionType == DepositActionType.APPLY_CHARGE) {
                     ExposedDropdownMenuBox(expanded = chargeOpen, onExpandedChange = { chargeOpen = !chargeOpen }) {
                         OutlinedTextField(
-                            value = selectedCharge?.let { "${it.description} (${MoneyFormatter.formatBdt(it.outstandingPoisha)})" } ?: stringResource(R.string.select_charge),
+                            value = selectedCharge?.let { "${it.description} (${MoneyFormatter.formatBdt(it.outstandingPoisha, bengaliNumerals = bengaliNumerals)})" } ?: stringResource(R.string.select_charge),
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(stringResource(R.string.target_charge_label)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = chargeOpen) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                         )
                         ExposedDropdownMenu(expanded = chargeOpen, onDismissRequest = { chargeOpen = false }) {
                             openCharges.forEach { ch ->
                                 DropdownMenuItem(
-                                    text = { Text("${ch.description} (${MoneyFormatter.formatBdt(ch.outstandingPoisha)})") },
+                                    text = { Text("${ch.description} (${MoneyFormatter.formatBdt(ch.outstandingPoisha, bengaliNumerals = bengaliNumerals)})") },
                                     onClick = { selectedCharge = ch; chargeOpen = false }
                                 )
                             }
@@ -376,7 +534,6 @@ private fun DepositActionDialog(
                     }
                 }
                 if (actionType == DepositActionType.RECEIVE || actionType == DepositActionType.REFUND) {
-                    val isBn = LocalizationHelper.isCurrentLocaleBengali()
                     ExposedDropdownMenuBox(expanded = methodOpen, onExpandedChange = { methodOpen = !methodOpen }) {
                         OutlinedTextField(
                             value = LocalizationHelper.paymentMethodLabel(methodCode, isBn),
@@ -384,7 +541,7 @@ private fun DepositActionDialog(
                             readOnly = true,
                             label = { Text(stringResource(R.string.payment_method)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = methodOpen) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                         )
                         ExposedDropdownMenu(expanded = methodOpen, onDismissRequest = { methodOpen = false }) {
                             paymentMethodCodes.forEach { m ->
@@ -404,11 +561,12 @@ private fun DepositActionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text(stringResource(R.string.date_yyyy_mm_dd)) },
-                    singleLine = true,
+                DatePickerField(
+                    label = stringResource(R.string.date_yyyy_mm_dd),
+                    valueIso = dateIso,
+                    onDateSelected = { dateIso = it },
+                    isBengali = isBn,
+                    bengaliNumerals = bengaliNumerals,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(

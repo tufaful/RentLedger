@@ -69,9 +69,9 @@ class DemoAndTransactionAuditTest {
             }
         }
 
-        // Dashboard shows seeded demo KPIs (NOI ৳ 50,880 & Tenant Advance ৳ 6,920)
+        // Dashboard shows seeded demo KPIs (cash-basis NOI ৳ 51,300 & Tenant Advance ৳ 6,920)
         composeRule.waitUntilExactlyOneExists(hasTestTag("dashboard_noi_amount"), 5_000)
-        composeRule.onNodeWithText("৳ 50,880").assertIsDisplayed()
+        composeRule.onNodeWithText("৳ 51,300").assertIsDisplayed()
 
         // Navigate to Properties -> verifies seeded Dhaka portfolio renders
         composeRule.onNodeWithTag("nav_properties").performClick()
@@ -122,7 +122,7 @@ class DemoAndTransactionAuditTest {
             }
         }
 
-        // Initial Demo NOI is ৳ 50,880; tap Quick Action "Add Expense" right on Home
+        // Initial Demo cash-basis NOI is ৳ 51,300; tap Quick Action "Add Expense" right on Home
         composeRule.waitUntilExactlyOneExists(hasTestTag("quick_action_expense"), 5_000)
         composeRule.onNodeWithTag("quick_action_expense").performClick()
 
@@ -138,21 +138,21 @@ class DemoAndTransactionAuditTest {
         composeRule.waitUntilExactlyOneExists(hasText("Roof Waterproofing Patch"), 5_000)
         composeRule.onNodeWithText("Roof Waterproofing Patch").assertIsDisplayed()
 
-        // Navigate back to Home -> NOI updates cleanly from ৳ 50,880 to ৳ 50,000
+        // Navigate back to Home -> NOI updates cleanly from ৳ 51,300 to ৳ 50,420
         composeRule.onNodeWithTag("task_back_button").performClick()
-        composeRule.waitUntilExactlyOneExists(hasText("৳ 50,000"), 5_000)
-        composeRule.onNodeWithText("৳ 50,000").assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(hasText("৳ 50,420"), 5_000)
+        composeRule.onNodeWithText("৳ 50,420").assertIsDisplayed()
 
         // Verify TopBar Expense icon button opens ExpensesScreen too
         composeRule.onNodeWithTag("top_expense_button").performClick()
         composeRule.waitUntilExactlyOneExists(hasTestTag("add_expense_button"), 5_000)
         composeRule.onNodeWithTag("task_back_button").performClick()
 
-        // Verify Ledger quick action Expense & Collect buttons are visible
+        // Verify Ledger search bar and shared TopBar Collect & Expense buttons are visible
         composeRule.onNodeWithTag("nav_ledger").performClick()
-        composeRule.waitUntilExactlyOneExists(hasTestTag("ledger_expense_button"), 5_000)
-        composeRule.onNodeWithTag("ledger_collect_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("ledger_expense_button").assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(hasTestTag("ledger_search_input"), 5_000)
+        composeRule.onNodeWithTag("top_collect_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("top_expense_button").assertIsDisplayed()
 
         // Verify PropertyDetail -> Add Expense contextual button opens Expenses pre-filtered
         composeRule.onNodeWithTag("nav_properties").performClick()

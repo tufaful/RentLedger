@@ -29,14 +29,21 @@ class SystemRepositoryImpl(
         systemDao.observeActiveReminders().map { list -> list.map { it.toDomain() } }
 
     override suspend fun refreshAutomatedReminders(todayIso: String) {
+        val isBn = LocalizationHelper.isSystemBengali()
+        refreshAutomatedReminders(todayIso = todayIso, isBengali = isBn, bengaliNumerals = isBn)
+    }
+
+    override suspend fun refreshAutomatedReminders(
+        todayIso: String,
+        isBengali: Boolean,
+        bengaliNumerals: Boolean
+    ) {
         val now = System.currentTimeMillis()
         val billingMonth = todayIso.take(7)
         val activeTenancies = tenancyDao.getActiveTenancies()
         val units = unitDao.observeAllUnits().first().associateBy { it.id }
         val tenants = tenancyDao.observeAllTenants().first().associateBy { it.id }
         val charges = billingDao.observeAllCharges().first()
-
-        val isBn = LocalizationHelper.isSystemBengali()
 
         // 1. Overdue rent charges
         val overdueByTenant = charges.filter {
@@ -47,16 +54,18 @@ class SystemRepositoryImpl(
 
         for ((tenantId, overdueList) in overdueByTenant) {
             val totalDue = overdueList.sumOf { (it.netAmountPoisha - it.paidAmountPoisha).coerceAtLeast(0L) }
-            val tenantName = tenants[tenantId]?.fullName ?: if (isBn) "ভাড়াটিয়া" else "Tenant"
+            val tenantName = tenants[tenantId]?.fullName ?: if (isBengali) "ভাড়াটিয়া" else "Tenant"
+            val countStr = LocalizationHelper.toDisplayDigits(overdueList.size.toString(), bengaliNumerals)
+            val amtStr = MoneyFormatter.formatBdt(totalDue, bengaliNumerals = bengaliNumerals)
             systemDao.insertReminder(
                 ReminderEntity(
                     id = "rem_due_$tenantId",
                     reminderType = ReminderType.DUE.name,
-                    title = if (isBn) "বকেয়া ব্যালেন্স • $tenantName" else "Overdue Balance • $tenantName",
-                    message = if (isBn) {
-                        "${overdueList.size}টি চার্জে ${MoneyFormatter.formatBdt(totalDue, bengaliNumerals = true)} বকেয়া রয়েছে।"
+                    title = if (isBengali) "বকেয়া ব্যালেন্স • $tenantName" else "Overdue Balance • $tenantName",
+                    message = if (isBengali) {
+                        "${countStr}টি চার্জে $amtStr বকেয়া রয়েছে।"
                     } else {
-                        "${MoneyFormatter.formatBdt(totalDue)} overdue across ${overdueList.size} charge(s)."
+                        "$amtStr overdue across $countStr charge(s)."
                     },
                     targetDateIso = overdueList.minOf { it.dueDateIso },
                     tenancyId = overdueList.firstOrNull()?.tenancyId,
@@ -71,19 +80,30 @@ class SystemRepositoryImpl(
         // 2. Monthly rent generation reminder if active tenancies have no rent charge this month
         val unbilledCount = activeTenancies.count { t ->
             t.startDateIso.take(7) <= billingMonth &&
-                charges.none { it.tenancyId == t.id && it.billingMonth == billingMonth && it.chargeKey == "RENT" }
+                charges.none {
+                    it.tenancyId == t.id &&
+                        it.billingMonth == billingMonth &&
+                        it.chargeKey == "RENT" &&
+                        it.status != "REVERSED"
+                }
         }
         if (unbilledCount > 0) {
-            val monthStr = DateUtil.formatMonthYear(billingMonth, short = true, isBengali = isBn)
+            val monthStr = DateUtil.formatMonthYear(
+                billingMonth,
+                short = true,
+                isBengali = isBengali,
+                bengaliNumerals = bengaliNumerals
+            )
+            val countStr = LocalizationHelper.toDisplayDigits(unbilledCount.toString(), bengaliNumerals)
             systemDao.insertReminder(
                 ReminderEntity(
                     id = "rem_monthly_$billingMonth",
                     reminderType = ReminderType.MONTHLY_RENT.name,
-                    title = if (isBn) "$monthStr ভাড়া বিল তৈরি করুন" else "Generate $monthStr Rent",
-                    message = if (isBn) {
-                        "${unbilledCount}টি সক্রিয় ভাড়া চুক্তির বিল এখনো তৈরি হয়নি।"
+                    title = if (isBengali) "$monthStr ভাড়া বিল তৈরি করুন" else "Generate $monthStr Rent",
+                    message = if (isBengali) {
+                        "${countStr}টি সক্রিয় ভাড়া চুক্তির বিল এখনো তৈরি হয়নি।"
                     } else {
-                        "$unbilledCount active tenancy(ies) pending rent generation."
+                        "$countStr active tenancy(ies) pending rent generation."
                     },
                     targetDateIso = "$billingMonth-01",
                     tenancyId = null,
@@ -103,16 +123,22 @@ class SystemRepositoryImpl(
                 val unit = units[tenancy.unitId]
                 val tenant = tenants[tenancy.tenantId]
                 val unitNo = unit?.unitNumber ?: ""
-                val tenantName = tenant?.fullName ?: if (isBn) "ভাড়াটিয়া" else "Tenant"
+                val tenantName = tenant?.fullName ?: if (isBengali) "ভাড়াটিয়া" else "Tenant"
+                val daysStr = LocalizationHelper.toDisplayDigits(days.toString(), bengaliNumerals)
+                val endDisplay = DateUtil.formatDisplayDate(
+                    endIso,
+                    isBengali = isBengali,
+                    bengaliNumerals = bengaliNumerals
+                )
                 systemDao.insertReminder(
                     ReminderEntity(
                         id = "rem_exp_${tenancy.id}",
                         reminderType = ReminderType.AGREEMENT_EXPIRY.name,
-                        title = if (isBn) "চুক্তির মেয়াদ শেষ হচ্ছে • ইউনিট $unitNo" else "Agreement Expiring • Unit $unitNo",
-                        message = if (isBn) {
-                            "$tenantName-এর চুক্তি ${days} দিনের মধ্যে শেষ হবে (${DateUtil.formatDisplayDate(endIso, isBengali = true)})।"
+                        title = if (isBengali) "চুক্তির মেয়াদ শেষ হচ্ছে • ইউনিট $unitNo" else "Agreement Expiring • Unit $unitNo",
+                        message = if (isBengali) {
+                            "$tenantName-এর চুক্তি $daysStr দিনের মধ্যে শেষ হবে ($endDisplay)।"
                         } else {
-                            "$tenantName lease ends in $days day(s) ($endIso)."
+                            "$tenantName lease ends in $daysStr day(s) ($endDisplay)."
                         },
                         targetDateIso = endIso,
                         tenancyId = tenancy.id,

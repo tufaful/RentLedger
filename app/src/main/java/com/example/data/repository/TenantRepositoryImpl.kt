@@ -191,6 +191,35 @@ class TenantRepositoryImpl(
         }
     }
 
+    override suspend fun updateTenancyDetails(
+        tenancyId: String,
+        endDateIso: String?,
+        dueDay: Int,
+        agreementNumber: String?,
+        agreementNotes: String
+    ) {
+        if (dueDay !in 1..28) throw ValidationException("Due day must be between 1 and 28")
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            val existing = dao.getTenancyById(tenancyId)
+                ?: throw ValidationException("Tenancy not found")
+            val cleanEnd = endDateIso?.trim()?.ifBlank { null }
+            if (cleanEnd != null && cleanEnd < existing.startDateIso) {
+                throw ValidationException("End date cannot be earlier than start date (${existing.startDateIso})")
+            }
+            dao.updateTenancy(
+                existing.copy(
+                    endDateIso = cleanEnd,
+                    dueDay = dueDay,
+                    agreementNumber = agreementNumber?.trim()?.ifBlank { null },
+                    agreementNotes = agreementNotes.trim(),
+                    updatedAt = now
+                )
+            )
+            helper.logAudit("TENANCY_UPDATE", "TENANCY", tenancyId, "Updated agreement details")
+        }
+    }
+
     override suspend fun updateRentTerm(
         tenancyId: String,
         newMonthlyRentPoisha: Long,

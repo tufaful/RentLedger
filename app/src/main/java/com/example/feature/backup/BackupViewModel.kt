@@ -31,6 +31,17 @@ class BackupViewModel(
     private val isBusy = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private var pendingExportPassword: String = ""
+
+    fun setPendingExportPassword(password: String) {
+        pendingExportPassword = password
+    }
+
+    fun consumePendingExportPassword(): String {
+        val value = pendingExportPassword
+        pendingExportPassword = ""
+        return value
+    }
 
     val uiState: StateFlow<BackupUiState> = combine(
         systemRepositoryProvider().observeBackupHistory(),

@@ -60,6 +60,7 @@ interface PortfolioRepository {
         notes: String
     ): UnitItem
     suspend fun updateUnitStatus(unitId: String, status: UnitStatus)
+    suspend fun archiveUnit(unitId: String) {}
     fun observePropertySummaries(billingMonth: String): Flow<List<PropertyFinancialSummary>>
 }
 
@@ -96,6 +97,13 @@ interface TenantRepository {
         agreementNumber: String?,
         agreementNotes: String
     ): Tenancy
+    suspend fun updateTenancyDetails(
+        tenancyId: String,
+        endDateIso: String?,
+        dueDay: Int,
+        agreementNumber: String?,
+        agreementNotes: String
+    ) {}
     suspend fun updateRentTerm(
         tenancyId: String,
         newMonthlyRentPoisha: Long,
@@ -129,6 +137,14 @@ interface BillingRepository {
         meterNumber: String,
         ratePoishaPerUnit: Long
     ): UtilityMeter
+    suspend fun saveUtilityMeterWithOpeningReading(
+        unitId: String,
+        utilityTypeId: String,
+        meterNumber: String,
+        ratePoishaPerUnit: Long,
+        openingReading: Long?,
+        baselineMonth: String
+    ): UtilityMeter = saveUtilityMeter(unitId, utilityTypeId, meterNumber, ratePoishaPerUnit)
     fun observeReadingsForMonth(billingMonth: String): Flow<List<UtilityReading>>
     suspend fun recordMeterReadingAndBill(
         meterId: String,
@@ -157,6 +173,7 @@ interface BillingRepository {
         isWaiver: Boolean,
         reason: String
     ): String
+    suspend fun reverseCharge(chargeId: String, reason: String): String = ""
 }
 
 interface PaymentRepository {
@@ -182,6 +199,7 @@ interface PaymentRepository {
         transactionDateIso: String
     ): String
     suspend fun reversePayment(paymentId: String, reason: String): String
+    suspend fun reverseAdvanceApplication(journalEntryId: String, reason: String): String = ""
 }
 
 interface DepositRepository {
@@ -250,6 +268,11 @@ interface AccountingRepository {
 interface SystemRepository {
     fun observeReminders(): Flow<List<Reminder>>
     suspend fun refreshAutomatedReminders(todayIso: String)
+    suspend fun refreshAutomatedReminders(
+        todayIso: String,
+        isBengali: Boolean,
+        bengaliNumerals: Boolean
+    ) = refreshAutomatedReminders(todayIso)
     suspend fun markReminderCompleted(id: String)
     suspend fun dismissReminder(id: String)
     fun observeAuditLogs(): Flow<List<AuditLog>>

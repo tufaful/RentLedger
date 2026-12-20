@@ -73,9 +73,10 @@ class AccountingRepositoryImpl(
             paymentDao.observeAllDeposits(),
             accountingDao.observeAllExpenses(),
             accountingDao.observeAccounts(),
-            observeJournalEntriesWithLines()
-        ) { deposits, expenses, accounts, entries ->
-            QuadFinancial(deposits, expenses, accounts, entries)
+            observeJournalEntriesWithLines(),
+            paymentDao.observeAllPayments()
+        ) { deposits, expenses, accounts, entries, payments ->
+            PentaFinancial(deposits, expenses, accounts, entries, payments)
         }
 
         return combine(corePortfolioFlow, financialFlow) { portfolio, financial ->
@@ -112,6 +113,15 @@ class AccountingRepositoryImpl(
                 .filter { t -> relevantUnits.any { u -> u.id == t.unitId } }
                 .map { it.id }
                 .toSet()
+
+            val cashCollected = financial.payments
+                .filter { p ->
+                    p.status != "REVERSED" &&
+                        p.transactionDateIso.startsWith(periodPrefix) &&
+                        (selectedPropertyId == null || (p.tenancyId != null && p.tenancyId in unitTenancyIds))
+                }
+                .sumOf { it.totalAmountPoisha }
+
             val securityDepositHeld = financial.deposits
                 .filter { selectedPropertyId == null || it.tenancyId in unitTenancyIds }
                 .sumOf { it.heldBalancePoisha }
@@ -161,14 +171,15 @@ class AccountingRepositoryImpl(
                 vacantUnits = vacantCount,
                 maintenanceUnits = maintenanceCount,
                 currentMonthRentBilledPoisha = currentMonthRentBilled,
-                totalRentCollectionPoisha = periodCollected,
+                totalRentCollectionPoisha = cashCollected,
                 outstandingReceivablesPoisha = totalOutstanding,
                 securityDepositLiabilityPoisha = securityDepositHeld,
                 tenantAdvanceLiabilityPoisha = advBalance,
                 totalExpensesPoisha = periodExpenses,
-                netOperatingIncomePoisha = periodCollected - periodExpenses,
+                netOperatingIncomePoisha = cashCollected - periodExpenses,
                 chartPoints = chartPoints,
-                recentEntries = filteredEntries
+                recentEntries = filteredEntries,
+                totalCashCollectedPoisha = cashCollected
             )
         }
     }
@@ -180,10 +191,11 @@ class AccountingRepositoryImpl(
         val charges: List<com.example.core.database.entity.ChargeEntity>
     )
 
-    private data class QuadFinancial(
+    private data class PentaFinancial(
         val deposits: List<com.example.core.database.entity.DepositEntity>,
         val expenses: List<com.example.core.database.entity.ExpenseEntity>,
         val accounts: List<com.example.core.database.entity.AccountEntity>,
-        val entries: List<JournalEntryWithLines>
+        val entries: List<JournalEntryWithLines>,
+        val payments: List<com.example.core.database.entity.PaymentEntity>
     )
 }

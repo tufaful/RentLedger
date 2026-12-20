@@ -7,7 +7,21 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
+
+val LocalDatePattern = compositionLocalOf { "dd MMM yyyy" }
+
+object AppSpacing {
+    val ScreenHorizontal = 12.dp
+    val ScreenVertical = 10.dp
+    val SectionGap = 10.dp
+    val CardPadding = 12.dp
+    val CompactCardPadding = 10.dp
+    val ItemGap = 6.dp
+    val RowGap = 8.dp
+}
+
 
 private val LightColorScheme = lightColorScheme(
     primary = LightPrimary,

@@ -30,7 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -160,7 +160,7 @@ fun TransactionVoucherModal(
                             imageVector = when (voucher.direction) {
                                 VoucherDirection.INFLOW -> Icons.Filled.ArrowDownward
                                 VoucherDirection.OUTFLOW -> Icons.Filled.ArrowUpward
-                                VoucherDirection.NEUTRAL -> Icons.Filled.ReceiptLong
+                                VoucherDirection.NEUTRAL -> Icons.AutoMirrored.Filled.ReceiptLong
                             },
                             contentDescription = null,
                             tint = accentFg,
@@ -218,7 +218,12 @@ fun TransactionVoucherModal(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = DateUtil.formatDisplayDate(voucher.transactionDateIso),
+                                text = DateUtil.formatDisplayDate(
+                                    isoDate = voucher.transactionDateIso,
+                                    pattern = LocalDatePattern.current,
+                                    isBengali = isBengali,
+                                    bengaliNumerals = bengaliNumerals
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -114,8 +114,11 @@ class PaymentRepositoryImpl(
 
             val firstCharge = allocations.firstOrNull()?.first?.let { openMap[it] }
             val paymentId = UUID.randomUUID().toString()
-            val seq = accountingDao.countJournalEntries() + 1L
-            val receiptNumber = "RL-${transactionDateIso.take(4)}-%05d".format(Locale.US, seq)
+            val yearPrefix = "RL-${transactionDateIso.take(4)}-"
+            val maxSeq = dao.getReceiptNumbersForPrefix("$yearPrefix%")
+                .mapNotNull { it.removePrefix(yearPrefix).toLongOrNull() }
+                .maxOrNull() ?: 0L
+            val receiptNumber = "$yearPrefix%05d".format(Locale.US, maxSeq + 1L)
             val desc = "Payment from ${tenant.fullName} via $paymentMethodCode ($receiptNumber)"
 
             val journal = AccountingEngine.createPaymentEntry(
@@ -212,12 +215,11 @@ class PaymentRepositoryImpl(
                 throw AllocationExceedsChargeException(chargeId, amountPoisha, remainingDue)
             }
 
-            val sourceId = UUID.randomUUID().toString()
             val desc = "Applied tenant advance to ${charge.description}"
             val journal = AccountingEngine.createAdvanceApplicationEntry(
                 entryNumber = helper.nextEntryNumber(transactionDateIso),
                 transactionDateIso = transactionDateIso,
-                sourceId = sourceId,
+                sourceId = chargeId,
                 advanceLiabilityAccountId = advAccount.id,
                 receivableAccountId = receivableAccount.id,
                 amountPoisha = amountPoisha,
@@ -297,6 +299,48 @@ class PaymentRepositoryImpl(
                 )
             )
             helper.logAudit("PAYMENT_REVERSE", "PAYMENT", paymentId, reason)
+            reversal.entry.id
+        }
+    }
+
+    override suspend fun reverseAdvanceApplication(journalEntryId: String, reason: String): String {
+        val now = System.currentTimeMillis()
+        val txDateIso = com.example.core.common.DateUtil.todayIso(now)
+        return db.withTransaction {
+            val entry = accountingDao.getJournalEntryById(journalEntryId)
+                ?: throw ValidationException("Advance application entry not found")
+            if (entry.sourceType != "ADVANCE_APPLY" || entry.isReversed) {
+                throw ValidationException("This advance application cannot be reversed")
+            }
+            val lines = accountingDao.getLinesForEntry(entry.id)
+            val amount = lines.sumOf { it.debitPoisha }
+            val chargeId = entry.sourceId
+            val charge = billingDao.getChargeById(chargeId)
+                ?: throw ValidationException("Original charge not found for this advance application")
+
+            val cleanReason = reason.trim().ifBlank { "Advance application reversed" }
+            val reversal = helper.reverseJournalEntry(
+                originalEntryId = entry.id,
+                transactionDateIso = txDateIso,
+                reason = cleanReason,
+                now = now
+            )
+
+            val newPaid = (charge.paidAmountPoisha - amount).coerceAtLeast(0L)
+            val newStatus = when {
+                charge.netAmountPoisha == 0L -> ChargeStatus.WAIVED
+                newPaid >= charge.netAmountPoisha -> ChargeStatus.PAID
+                newPaid > 0L -> ChargeStatus.PARTIAL
+                else -> ChargeStatus.UNPAID
+            }
+            billingDao.updateCharge(
+                charge.copy(
+                    paidAmountPoisha = newPaid,
+                    status = newStatus.name,
+                    updatedAt = now
+                )
+            )
+            helper.logAudit("ADVANCE_REVERSE", "CHARGE", charge.id, cleanReason)
             reversal.entry.id
         }
     }

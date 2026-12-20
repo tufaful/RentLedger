@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Bundle
@@ -34,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +51,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -61,13 +67,16 @@ import androidx.navigation.toRoute
 import com.example.core.common.DateUtil
 import com.example.core.datastore.AppLanguage
 import com.example.core.datastore.UserSettings
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.RentLedgerShellTopBar
 import com.example.core.designsystem.RentLedgerTheme
 import com.example.core.designsystem.TransactionVoucherModal
 import com.example.di.RentLedgerContainer
 import com.example.di.RentLedgerViewModelFactory
+import com.example.core.notifications.ReminderWorker
 import com.example.domain.model.TransactionVoucher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.example.feature.backup.BackupRestoreScreen
 import com.example.feature.backup.BackupViewModel
@@ -115,20 +124,29 @@ import com.example.feature.tenants.TenantsViewModel
 import java.util.Locale
 
 class MainActivity : FragmentActivity() {
+    private val pendingOpenRoute = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingOpenRoute.value = intent?.getStringExtra(ReminderWorker.EXTRA_OPEN_ROUTE)
         val container = (application as RentLedgerApplication).container
         container.reminderScheduler.scheduleDailyReminders()
         lifecycleScope.launch(Dispatchers.IO) {
             container.demoDataSeeder.seedIfFirstLaunch()
-            container.systemRepository.refreshAutomatedReminders(DateUtil.todayIso())
+            val currentSettings = container.settingsDataStore.settingsFlow.first()
+            container.systemRepository.refreshAutomatedReminders(
+                todayIso = DateUtil.todayIso(),
+                isBengali = currentSettings.language == AppLanguage.BENGALI,
+                bengaliNumerals = currentSettings.bengaliNumerals
+            )
         }
         setContent {
             val settings by container.settingsDataStore.settingsFlow.collectAsStateWithLifecycle(
                 initialValue = UserSettings()
             )
             val restoreGeneration by container.restoreGeneration.collectAsStateWithLifecycle()
+            val openRoute by pendingOpenRoute
 
             val (localizedContext, localizedConfig) = remember(settings.language.tag, this) {
                 val locale = Locale.forLanguageTag(settings.language.tag)
@@ -140,30 +158,54 @@ class MainActivity : FragmentActivity() {
                 LocalizedContextWrapper(this, localizedRes) to config
             }
 
+            DateUtil.defaultDisplayPattern = settings.datePattern
+
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
-                androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
+                androidx.compose.ui.platform.LocalConfiguration provides localizedConfig,
+                LocalDatePattern provides settings.datePattern
             ) {
                 RentLedgerTheme(themeMode = settings.themeMode) {
                     var unlocked by rememberSaveable { mutableStateOf(false) }
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner, settings.pinEnabled) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_STOP && settings.pinEnabled) {
+                                unlocked = false
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+
                     if (settings.pinEnabled && !unlocked) {
                         AppLockScreen(
                             activity = this,
                             settings = settings,
                             pinSecurityManager = container.pinSecurityManager,
-                            onUnlocked = { unlocked = true }
+                            onUnlocked = { unlocked = true },
+                            onFailedAttempt = { container.settingsDataStore.recordFailedPinAttempt() },
+                            onResetLockout = { container.settingsDataStore.resetPinLockout() }
                         )
                     } else {
                         key(restoreGeneration) {
                             RentLedgerApp(
                                 container = container,
-                                settings = settings
+                                settings = settings,
+                                pendingOpenRoute = openRoute,
+                                onConsumeOpenRoute = { pendingOpenRoute.value = null }
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingOpenRoute.value = intent.getStringExtra(ReminderWorker.EXTRA_OPEN_ROUTE)
     }
 }
 
@@ -185,7 +227,9 @@ private data class TopTabItem(
 @Composable
 fun RentLedgerApp(
     container: RentLedgerContainer,
-    settings: UserSettings
+    settings: UserSettings,
+    pendingOpenRoute: String? = null,
+    onConsumeOpenRoute: () -> Unit = {}
 ) {
     val factory = remember(container) { RentLedgerViewModelFactory(container) }
     val navController = rememberNavController()
@@ -194,6 +238,15 @@ fun RentLedgerApp(
     val scope = rememberCoroutineScope()
     var activeVoucher by remember { mutableStateOf<TransactionVoucher?>(null) }
     val isBengali = settings.language == AppLanguage.BENGALI
+
+    LaunchedEffect(pendingOpenRoute) {
+        if (pendingOpenRoute == ReminderWorker.ROUTE_REMINDERS) {
+            navController.navigate(RemindersRoute) {
+                launchSingleTop = true
+            }
+            onConsumeOpenRoute()
+        }
+    }
 
     val inspectTransaction: (String) -> Unit = { journalEntryId ->
         scope.launch {
@@ -327,9 +380,9 @@ fun RentLedgerApp(
                                 onNavigateToTenants = { navigateTopTab(TenantsRoute) },
                                 onNavigateToCollect = { navController.navigate(ReceivePaymentRoute()) },
                                 onNavigateToExpenses = { navController.navigate(ExpensesRoute()) },
-                                onNavigateToBilling = { navController.navigate(MonthlyBillingRoute) },
+                                onNavigateToBilling = { navController.navigate(MonthlyBillingRoute()) },
                                 onNavigateToDeposits = { navController.navigate(SecurityDepositRoute) },
-                                onNavigateToReports = { navController.navigate(ReportsRoute) },
+                                onNavigateToReports = { navController.navigate(ReportsRoute()) },
                                 onInspectTransaction = inspectTransaction
                             )
                         }
@@ -355,13 +408,13 @@ fun RentLedgerApp(
                                     navController.navigate(TenantDetailRoute(tId))
                                 },
                                 onOpenReports = {
-                                    navController.navigate(ReportsRoute)
+                                    navController.navigate(ReportsRoute(propertyId = args.propertyId))
                                 },
                                 onOpenExpenses = { propId ->
                                     navController.navigate(ExpensesRoute(preselectedPropertyId = propId))
                                 },
                                 onOpenBilling = {
-                                    navController.navigate(MonthlyBillingRoute)
+                                    navController.navigate(MonthlyBillingRoute(propertyId = args.propertyId))
                                 }
                             )
                         }
@@ -397,7 +450,7 @@ fun RentLedgerApp(
                             LedgerScreen(
                                 viewModel = vm,
                                 bengaliNumerals = settings.bengaliNumerals,
-                                onOpenReports = { navController.navigate(ReportsRoute) },
+                                onOpenReports = { navController.navigate(ReportsRoute()) },
                                 onOpenCollect = { navController.navigate(ReceivePaymentRoute()) },
                                 onOpenExpenses = { navController.navigate(ExpensesRoute()) },
                                 onInspectTransaction = inspectTransaction
@@ -405,10 +458,10 @@ fun RentLedgerApp(
                         }
                         composable<MoreRoute> {
                             MoreScreen(
-                                onOpenBilling = { navController.navigate(MonthlyBillingRoute) },
+                                onOpenBilling = { navController.navigate(MonthlyBillingRoute()) },
                                 onOpenDeposits = { navController.navigate(SecurityDepositRoute) },
                                 onOpenExpenses = { navController.navigate(ExpensesRoute()) },
-                                onOpenReports = { navController.navigate(ReportsRoute) },
+                                onOpenReports = { navController.navigate(ReportsRoute()) },
                                 onOpenReminders = { navController.navigate(RemindersRoute) },
                                 onOpenBackup = { navController.navigate(BackupRestoreRoute) },
                                 onOpenSettings = { navController.navigate(SettingsRoute) }
@@ -425,11 +478,13 @@ fun RentLedgerApp(
                                 onInspectTransaction = inspectTransaction
                             )
                         }
-                        composable<MonthlyBillingRoute> {
+                        composable<MonthlyBillingRoute> { entry ->
+                            val args = entry.toRoute<MonthlyBillingRoute>()
                             val vm: BillingViewModel = viewModel(factory = factory)
                             MonthlyBillingScreen(
                                 viewModel = vm,
                                 bengaliNumerals = settings.bengaliNumerals,
+                                initialPropertyId = args.propertyId,
                                 onBack = { navController.popBackStack() },
                                 onInspectTransaction = inspectTransaction
                             )
@@ -454,10 +509,12 @@ fun RentLedgerApp(
                                 onInspectTransaction = inspectTransaction
                             )
                         }
-                        composable<ReportsRoute> {
+                        composable<ReportsRoute> { entry ->
+                            val args = entry.toRoute<ReportsRoute>()
                             val vm: ReportsViewModel = viewModel(factory = factory)
                             ReportsScreen(
                                 viewModel = vm,
+                                initialPropertyId = args.propertyId,
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -465,13 +522,17 @@ fun RentLedgerApp(
                             val vm: RemindersViewModel = viewModel(factory = factory)
                             RemindersScreen(
                                 viewModel = vm,
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onOpenReceivePayment = { navController.navigate(ReceivePaymentRoute()) },
+                                onOpenBilling = { navController.navigate(MonthlyBillingRoute()) },
+                                onOpenTenants = { navigateTopTab(TenantsRoute) }
                             )
                         }
                         composable<BackupRestoreRoute> {
                             val vm: BackupViewModel = viewModel(factory = factory)
                             BackupRestoreScreen(
                                 viewModel = vm,
+                                bengaliNumerals = settings.bengaliNumerals,
                                 onBack = { navController.popBackStack() }
                             )
                         }

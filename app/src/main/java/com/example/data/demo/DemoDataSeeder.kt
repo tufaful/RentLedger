@@ -80,6 +80,10 @@ class DemoDataSeeder(
         val prevMonth1 = DateUtil.previousBillingMonth(baseMonth, 1)
         val prevMonth2 = DateUtil.previousBillingMonth(baseMonth, 2)
         val todayIso = DateUtil.todayIso()
+        val maxDayInBaseMonth = if (todayIso.startsWith(baseMonth)) {
+            todayIso.takeLast(2).toIntOrNull()?.coerceIn(1, 28) ?: 14
+        } else 28
+        fun baseDayIso(day: Int): String = "%s-%02d".format(java.util.Locale.US, baseMonth, minOf(day, maxDayInBaseMonth))
 
         // 1. Owner Profile
         portfolioRepository.saveOwnerProfile(
@@ -444,8 +448,8 @@ class DemoDataSeeder(
 
         // 9. Current Month Billing, Metered Electricity, Service Charges, Discount & Advance Application
         billingRepository.generateMonthlyRentCharges(baseMonth)
-        billingRepository.recordMeterReadingAndBill(meter2A.id, baseMonth, 730L, "$baseMonth-14") // 280 * 10.29 = 2,881.20
-        billingRepository.recordMeterReadingAndBill(meter4A.id, baseMonth, 650L, "$baseMonth-14") // 350 * 10.29 = 3,601.50
+        billingRepository.recordMeterReadingAndBill(meter2A.id, baseMonth, 730L, baseDayIso(14)) // 280 * 10.29 = 2,881.20
+        billingRepository.recordMeterReadingAndBill(meter4A.id, baseMonth, 650L, baseDayIso(14)) // 350 * 10.29 = 3,601.50
 
         billingRepository.createManualCharge(
             tenancyId = tenancy2B.id,
@@ -486,7 +490,7 @@ class DemoDataSeeder(
                 tenantId = nusrat.id,
                 chargeId = nusratCurrentRent.id,
                 amountPoisha = 6_500_00L,
-                transactionDateIso = "$baseMonth-02"
+                transactionDateIso = baseDayIso(2)
             )
         }
 
@@ -498,7 +502,7 @@ class DemoDataSeeder(
             totalAmountPoisha = 24_000_00L,
             paymentMethodCode = "BANK",
             referenceNumber = "CBL-11540",
-            transactionDateIso = "$baseMonth-04",
+            transactionDateIso = baseDayIso(4),
             notes = "Revised monthly rent",
             idempotencyKey = "demo-c-2a"
         )
@@ -509,7 +513,7 @@ class DemoDataSeeder(
             totalAmountPoisha = 20_000_00L,
             paymentMethodCode = "BANK",
             referenceNumber = "EBL-60211",
-            transactionDateIso = "$baseMonth-07",
+            transactionDateIso = baseDayIso(7),
             notes = "Partial rent payment",
             idempotencyKey = "demo-c-4a"
         )
@@ -520,7 +524,7 @@ class DemoDataSeeder(
             totalAmountPoisha = 30_000_00L,
             paymentMethodCode = "BANK",
             referenceNumber = "BRAC-77412",
-            transactionDateIso = "$baseMonth-03",
+            transactionDateIso = baseDayIso(3),
             notes = "Rent + gas + advance credit",
             idempotencyKey = "demo-c-4b"
         )
@@ -546,7 +550,7 @@ class DemoDataSeeder(
             title = "Elevator Annual Servicing",
             amountPoisha = 8_500_00L,
             paymentMethodCode = "BANK",
-            expenseDateIso = "$baseMonth-04",
+            expenseDateIso = baseDayIso(4),
             receiptAttachmentId = null,
             notes = "Sigma Lift Care BD"
         )
@@ -559,7 +563,7 @@ class DemoDataSeeder(
             title = "Security Guard Monthly Salary",
             amountPoisha = 12_000_00L,
             paymentMethodCode = "CASH",
-            expenseDateIso = "$baseMonth-05",
+            expenseDateIso = baseDayIso(5),
             receiptAttachmentId = null,
             notes = "Day & night shift guards"
         )
@@ -572,7 +576,7 @@ class DemoDataSeeder(
             title = "Submersible Water Pump Repair",
             amountPoisha = 2_200_00L,
             paymentMethodCode = "BKASH",
-            expenseDateIso = "$baseMonth-08",
+            expenseDateIso = baseDayIso(8),
             receiptAttachmentId = null,
             notes = "Replaced capacitor & seal"
         )
@@ -586,7 +590,7 @@ class DemoDataSeeder(
             title = "Overhead Water Tank Cleaning",
             amountPoisha = 3_000_00L,
             paymentMethodCode = "CASH",
-            expenseDateIso = "$baseMonth-12",
+            expenseDateIso = baseDayIso(12),
             receiptAttachmentId = null,
             notes = "Draft pending vendor invoice check"
         )

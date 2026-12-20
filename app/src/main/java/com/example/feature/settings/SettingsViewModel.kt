@@ -61,14 +61,21 @@ class SettingsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
+    private fun isBn(): Boolean = uiState.value.settings.language == AppLanguage.BENGALI
+
+    fun verifyCurrentPin(pin: String): Boolean {
+        val s = uiState.value.settings
+        return pinSecurityManager.verifyPin(pin, s.pinSaltBase64, s.pinHashBase64)
+    }
+
     fun saveOwnerProfile(name: String, phone: String, email: String, business: String, address: String) {
         viewModelScope.launch {
             runCatching {
                 portfolioRepository.saveOwnerProfile(name, phone, email, business, address)
             }.onSuccess {
-                statusMessage.value = LocalizationHelper.localizedMsg("Owner profile saved.", "মালিকের প্রোফাইল সংরক্ষিত হয়েছে।")
+                statusMessage.value = LocalizationHelper.localizedMsg("Owner profile saved.", "মালিকের প্রোফাইল সংরক্ষিত হয়েছে।", isBn())
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to save owner profile", "মালিকের প্রোফাইল সংরক্ষণ করা যায়নি")
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to save owner profile", "মালিকের প্রোফাইল সংরক্ষণ করা যায়নি", isBn())
             }
         }
     }
@@ -101,11 +108,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             runCatching {
                 val (salt, hash) = pinSecurityManager.hashPin(pin)
-                settingsDataStore.savePinCredentials(salt, hash)
+                settingsDataStore.savePinCredentials(salt, hash, pin.length)
             }.onSuccess {
-                statusMessage.value = LocalizationHelper.localizedMsg("App PIN lock enabled.", "অ্যাপ পিন লক চালু হয়েছে।")
+                statusMessage.value = LocalizationHelper.localizedMsg("App PIN lock updated.", "অ্যাপ পিন লক সংরক্ষিত হয়েছে।", isBn())
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Invalid PIN", "অবৈধ পিন")
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Invalid PIN", "অবৈধ পিন", isBn())
             }
         }
     }
@@ -113,7 +120,7 @@ class SettingsViewModel(
     fun disablePin() {
         viewModelScope.launch {
             settingsDataStore.disablePinLock()
-            statusMessage.value = LocalizationHelper.localizedMsg("App PIN lock disabled.", "অ্যাপ পিন লক বন্ধ হয়েছে।")
+            statusMessage.value = LocalizationHelper.localizedMsg("App PIN lock disabled.", "অ্যাপ পিন লক বন্ধ হয়েছে।", isBn())
         }
     }
 
@@ -133,10 +140,11 @@ class SettingsViewModel(
             }.onSuccess {
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "Realistic demo portfolio loaded and balanced.",
-                    "বাস্তবসম্মত ডেমো ডেটা লোড ও ব্যালেন্স সম্পন্ন হয়েছে।"
+                    "বাস্তবসম্মত ডেমো ডেটা লোড ও ব্যালেন্স সম্পন্ন হয়েছে।",
+                    isBn()
                 )
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to reset demo data", "ডেমো ডেটা রিসেট করা যায়নি")
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to reset demo data", "ডেমো ডেটা রিসেট করা যায়নি", isBn())
             }
             isBusy.value = false
         }
@@ -152,10 +160,11 @@ class SettingsViewModel(
             }.onSuccess {
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "All business data cleared. Chart of Accounts preserved.",
-                    "সকল ব্যবসার ডেটা মুছে ফেলা হয়েছে। হিসাবের তালিকা সংরক্ষিত আছে।"
+                    "সকল ব্যবসার ডেটা মুছে ফেলা হয়েছে। হিসাবের তালিকা সংরক্ষিত আছে।",
+                    isBn()
                 )
             }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to clear business data", "ডেটা মুছে ফেলা যায়নি")
+                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to clear business data", "ডেটা মুছে ফেলা যায়নি", isBn())
             }
             isBusy.value = false
         }

@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.designsystem.ThemeMode
@@ -27,6 +29,9 @@ data class UserSettings(
     val biometricEnabled: Boolean = false,
     val pinSaltBase64: String? = null,
     val pinHashBase64: String? = null,
+    val pinLength: Int = 6,
+    val pinFailedAttempts: Int = 0,
+    val pinLockoutUntilMillis: Long = 0L,
     val demoSeeded: Boolean = false
 )
 
@@ -41,6 +46,9 @@ class SettingsDataStore(private val context: Context) {
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         val PIN_SALT = stringPreferencesKey("pin_salt")
         val PIN_HASH = stringPreferencesKey("pin_hash")
+        val PIN_LENGTH = intPreferencesKey("pin_length")
+        val PIN_FAILED_ATTEMPTS = intPreferencesKey("pin_failed_attempts")
+        val PIN_LOCKOUT_UNTIL = longPreferencesKey("pin_lockout_until")
         val DEMO_SEEDED = booleanPreferencesKey("demo_seeded")
     }
 
@@ -56,6 +64,9 @@ class SettingsDataStore(private val context: Context) {
             biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false,
             pinSaltBase64 = prefs[Keys.PIN_SALT],
             pinHashBase64 = prefs[Keys.PIN_HASH],
+            pinLength = (prefs[Keys.PIN_LENGTH] ?: 6).coerceIn(4, 8),
+            pinFailedAttempts = prefs[Keys.PIN_FAILED_ATTEMPTS] ?: 0,
+            pinLockoutUntilMillis = prefs[Keys.PIN_LOCKOUT_UNTIL] ?: 0L,
             demoSeeded = prefs[Keys.DEMO_SEEDED] ?: false
         )
     }
@@ -76,11 +87,37 @@ class SettingsDataStore(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.DATE_PATTERN] = pattern }
     }
 
-    suspend fun savePinCredentials(saltBase64: String, hashBase64: String) {
+    suspend fun savePinCredentials(saltBase64: String, hashBase64: String, pinLength: Int = 6) {
         context.settingsDataStore.edit {
             it[Keys.PIN_SALT] = saltBase64
             it[Keys.PIN_HASH] = hashBase64
+            it[Keys.PIN_LENGTH] = pinLength.coerceIn(4, 8)
             it[Keys.PIN_ENABLED] = true
+            it[Keys.PIN_FAILED_ATTEMPTS] = 0
+            it[Keys.PIN_LOCKOUT_UNTIL] = 0L
+        }
+    }
+
+    suspend fun recordFailedPinAttempt(maxAttemptsBeforeLockout: Int = 5): Pair<Int, Long> {
+        var newAttempts = 0
+        var lockoutUntil = 0L
+        context.settingsDataStore.edit { prefs ->
+            newAttempts = (prefs[Keys.PIN_FAILED_ATTEMPTS] ?: 0) + 1
+            prefs[Keys.PIN_FAILED_ATTEMPTS] = newAttempts
+            if (newAttempts >= maxAttemptsBeforeLockout) {
+                val multiplier = ((newAttempts - maxAttemptsBeforeLockout) / maxAttemptsBeforeLockout) + 1
+                val durationMs = (30_000L * multiplier).coerceAtMost(300_000L)
+                lockoutUntil = System.currentTimeMillis() + durationMs
+                prefs[Keys.PIN_LOCKOUT_UNTIL] = lockoutUntil
+            }
+        }
+        return newAttempts to lockoutUntil
+    }
+
+    suspend fun resetPinLockout() {
+        context.settingsDataStore.edit {
+            it[Keys.PIN_FAILED_ATTEMPTS] = 0
+            it[Keys.PIN_LOCKOUT_UNTIL] = 0L
         }
     }
 
@@ -90,6 +127,9 @@ class SettingsDataStore(private val context: Context) {
             it[Keys.BIOMETRIC_ENABLED] = false
             it.remove(Keys.PIN_SALT)
             it.remove(Keys.PIN_HASH)
+            it[Keys.PIN_LENGTH] = 6
+            it[Keys.PIN_FAILED_ATTEMPTS] = 0
+            it[Keys.PIN_LOCKOUT_UNTIL] = 0L
         }
     }
 

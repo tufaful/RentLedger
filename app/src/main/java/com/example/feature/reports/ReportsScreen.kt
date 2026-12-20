@@ -1,6 +1,8 @@
 package com.example.feature.reports
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Button
@@ -34,6 +37,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
@@ -57,10 +62,25 @@ import com.example.core.export.ExportFormat
 @Composable
 fun ReportsScreen(
     viewModel: ReportsViewModel,
+    initialPropertyId: String? = null,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    LaunchedEffect(initialPropertyId) {
+        if (!initialPropertyId.isNullOrBlank()) {
+            viewModel.selectProperty(initialPropertyId)
+        }
+    }
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(state.lastExportedFile?.second?.mimeType ?: "*/*")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.saveExportedToUri(context, uri)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -76,12 +96,13 @@ fun ReportsScreen(
             return@Scaffold
         }
 
-        val isBn = LocalizationHelper.isCurrentLocaleBengali()
+        val isBn = state.isBengali
+        val bnDigits = state.bengaliNumerals
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
@@ -89,11 +110,12 @@ fun ReportsScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
             ) {
                 item {
-                    Text("${stringResource(R.string.select_report)} (${ReportType.entries.size})", style = MaterialTheme.typography.titleMedium)
+                    val reportCount = LocalizationHelper.toDisplayDigits(ReportType.entries.size.toString(), bnDigits)
+                    Text("${stringResource(R.string.select_report)} ($reportCount)", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -114,6 +136,36 @@ fun ReportsScreen(
                     }
                 }
 
+                if (state.properties.isNotEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = state.selectedPropertyId == null,
+                                onClick = { viewModel.selectProperty(null) },
+                                label = { Text(stringResource(R.string.all_properties)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondary
+                                )
+                            )
+                            state.properties.forEach { prop ->
+                                FilterChip(
+                                    selected = state.selectedPropertyId == prop.id,
+                                    onClick = { viewModel.selectProperty(prop.id) },
+                                    label = { Text(prop.name) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item {
                     LedgerCard {
                         Row(
@@ -124,10 +176,12 @@ fun ReportsScreen(
                             IconButton(onClick = viewModel::previousMonth) {
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_month))
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                                 Text(state.reportData.title, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    state.reportData.subtitle.ifBlank { DateUtil.formatMonthYear(state.selectedMonth) },
+                                    state.reportData.subtitle.ifBlank {
+                                        DateUtil.formatMonthYear(state.selectedMonth, isBengali = isBn, bengaliNumerals = bnDigits)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -169,28 +223,50 @@ fun ReportsScreen(
                         state.lastExportedFile?.let { (file, fmt) ->
                             val shareTitle = stringResource(R.string.share_chooser_title, file.name)
                             Spacer(Modifier.height(10.dp))
-                            OutlinedButton(
-                                onClick = {
-                                    runCatching {
-                                        val uri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            file
-                                        )
-                                        val intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = fmt.mimeType
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(Intent.createChooser(intent, shareTitle))
-                                    }
-                                },
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.fillMaxWidth()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.share_report, file.name))
+                                OutlinedButton(
+                                    onClick = { saveLauncher.launch(file.name) },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f).testTag("save_report_button")
+                                ) {
+                                    Icon(Icons.Filled.SaveAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.save_to_device))
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            val uri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                file
+                                            )
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = fmt.mimeType
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(Intent.createChooser(intent, shareTitle))
+                                        }.onFailure { err ->
+                                            viewModel.showError(
+                                                err.message ?: LocalizationHelper.localizedMsg(
+                                                    "Could not open share menu.",
+                                                    "শেয়ার মেনু খোলা যায়নি।",
+                                                    isBn
+                                                )
+                                            )
+                                        }
+                                    },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f).testTag("share_report_button")
+                                ) {
+                                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.share_report, fmt.extension.uppercase()))
+                                }
                             }
                         }
                     }
@@ -211,7 +287,7 @@ fun ReportsScreen(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)) {
                                     state.reportData.headers.forEach { header ->
                                         Text(
                                             text = header,
@@ -222,7 +298,7 @@ fun ReportsScreen(
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 state.reportData.rows.forEachIndexed { idx, row ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)) {
                                         row.forEach { cell ->
                                             Text(
                                                 text = cell,

@@ -36,6 +36,9 @@ interface PaymentDepositDao {
     @Query("SELECT * FROM payments WHERE idempotencyKey = :key LIMIT 1")
     suspend fun getPaymentByIdempotencyKey(key: String): PaymentEntity?
 
+    @Query("SELECT receiptNumber FROM payments WHERE receiptNumber LIKE :prefixPattern")
+    suspend fun getReceiptNumbersForPrefix(prefixPattern: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPayment(payment: PaymentEntity)
 

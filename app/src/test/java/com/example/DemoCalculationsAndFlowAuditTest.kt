@@ -122,12 +122,13 @@ class DemoCalculationsAndFlowAuditTest {
         assertEquals(1, summary.vacantUnits)
         assertEquals(1, summary.maintenanceUnits)
         assertEquals(11_150_000L, summary.currentMonthRentBilledPoisha)
-        assertEquals(7_358_000L, summary.totalRentCollectionPoisha)
+        assertEquals(7_400_000L, summary.totalRentCollectionPoisha)
+        assertEquals(7_400_000L, summary.totalCashCollectedPoisha)
         assertEquals(5_298_270L, summary.outstandingReceivablesPoisha)
         assertEquals(20_900_000L, summary.securityDepositLiabilityPoisha)
         assertEquals(692_000L, summary.tenantAdvanceLiabilityPoisha)
         assertEquals(2_270_000L, summary.totalExpensesPoisha)
-        assertEquals(5_088_000L, summary.netOperatingIncomePoisha)
+        assertEquals(5_130_000L, summary.netOperatingIncomePoisha)
 
         // Verify all 15 Reports build cleanly (especially Cash Book fixed from 1001..1003 to 1010..1033)
         val reportsVm = ReportsViewModel(

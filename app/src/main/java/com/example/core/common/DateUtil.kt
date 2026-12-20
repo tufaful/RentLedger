@@ -7,6 +7,9 @@ import java.util.Locale
 
 object DateUtil {
 
+    @Volatile
+    var defaultDisplayPattern: String = "dd MMM yyyy"
+
     private val MONTH_NAMES_SHORT = arrayOf(
         "Jan", "Feb", "Mar", "Apr", "May", "Jun",
         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
@@ -84,25 +87,31 @@ object DateUtil {
         return "%04d-%02d".format(Locale.US, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
     }
 
+    fun nextBillingMonth(billingMonth: String, monthsForward: Int = 1): String =
+        previousBillingMonth(billingMonth, -monthsForward)
+
     fun lastNMonths(endMonth: String, count: Int): List<String> {
         return (count - 1 downTo 0).map { offset -> previousBillingMonth(endMonth, offset) }
     }
 
     fun formatDisplayDate(
         isoDate: String,
-        pattern: String = "dd MMM yyyy",
-        isBengali: Boolean = isBengaliLocale()
+        pattern: String = defaultDisplayPattern,
+        isBengali: Boolean = isBengaliLocale(),
+        bengaliNumerals: Boolean = isBengali
     ): String {
         return try {
             val parts = isoDate.split("-")
-            if (isBengali && parts.size == 3 && pattern == "dd MMM yyyy") {
+            val formatted = if (isBengali && parts.size == 3 && pattern == "dd MMM yyyy") {
                 val mIdx = (parts[1].toIntOrNull() ?: 1) - 1
                 val monthName = if (mIdx in 0..11) MONTH_NAMES_SHORT_BN[mIdx] else parts[1]
-                return toBengaliDigits("${parts[2]} $monthName ${parts[0]}")
+                "${parts[2]} $monthName ${parts[0]}"
+            } else {
+                val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val date: Date = parser.parse(isoDate) ?: return isoDate
+                SimpleDateFormat(pattern, Locale.US).format(date)
             }
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val date: Date = parser.parse(isoDate) ?: return isoDate
-            SimpleDateFormat(pattern, Locale.US).format(date)
+            if (bengaliNumerals) toBengaliDigits(formatted) else formatted
         } catch (_: Exception) {
             isoDate
         }
@@ -111,11 +120,12 @@ object DateUtil {
     fun formatMonthYear(
         billingMonth: String,
         short: Boolean = false,
-        isBengali: Boolean = isBengaliLocale()
+        isBengali: Boolean = isBengaliLocale(),
+        bengaliNumerals: Boolean = isBengali
     ): String {
         val parts = billingMonth.split("-")
         if (parts.size != 2) return billingMonth
-        val year = if (isBengali) toBengaliDigits(parts[0]) else parts[0]
+        val year = if (bengaliNumerals) toBengaliDigits(parts[0]) else parts[0]
         val monthIndex = (parts[1].toIntOrNull() ?: 1) - 1
         if (monthIndex !in 0..11) return billingMonth
         val name = if (isBengali) {

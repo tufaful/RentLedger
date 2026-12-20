@@ -93,6 +93,46 @@ class BillingRepositoryImpl(
         }
     }
 
+    override suspend fun saveUtilityMeterWithOpeningReading(
+        unitId: String,
+        utilityTypeId: String,
+        meterNumber: String,
+        ratePoishaPerUnit: Long,
+        openingReading: Long?,
+        baselineMonth: String
+    ): UtilityMeter {
+        val meter = saveUtilityMeter(unitId, utilityTypeId, meterNumber, ratePoishaPerUnit)
+        if (openingReading != null && openingReading > 0L) {
+            db.withTransaction {
+                val prevMonth = DateUtil.previousBillingMonth(baselineMonth, 1)
+                val existingPrev = dao.getPreviousReading(meter.id, baselineMonth)
+                if (existingPrev == null) {
+                    val baseline = UtilityReadingEntity(
+                        id = UUID.randomUUID().toString(),
+                        meterId = meter.id,
+                        billingMonth = prevMonth,
+                        previousReading = openingReading,
+                        currentReading = openingReading,
+                        consumption = 0L,
+                        ratePoishaPerUnit = ratePoishaPerUnit,
+                        computedAmountPoisha = 0L,
+                        readingDateIso = "$prevMonth-28",
+                        chargeId = null,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    dao.insertReading(baseline)
+                    helper.logAudit(
+                        "UTILITY_METER_BASELINE",
+                        "UTILITY_METER",
+                        meter.id,
+                        "Opening reading $openingReading saved for ${meter.meterNumber}"
+                    )
+                }
+            }
+        }
+        return meter
+    }
+
     override fun observeReadingsForMonth(billingMonth: String): Flow<List<UtilityReading>> =
         dao.observeReadingsForMonth(billingMonth).map { list -> list.map { it.toDomain() } }
 
@@ -317,12 +357,13 @@ class BillingRepositoryImpl(
             val unit = unitDao.getUnitById(tenancy.unitId)
                 ?: throw ValidationException("Unit not found")
 
-            val chargeKey = when {
-                chargeType == ChargeType.RENT -> "RENT"
-                utilityTypeId != null -> "UTILITY:$utilityTypeId"
+            val chargeKey = when (chargeType) {
+                ChargeType.RENT -> "RENT"
                 else -> "MANUAL:${UUID.randomUUID().toString().take(8)}"
             }
-            if (dao.getChargeByUniqueKey(tenancyId, billingMonth, chargeKey) != null) {
+            if (chargeType == ChargeType.RENT &&
+                dao.getChargeByUniqueKey(tenancyId, billingMonth, chargeKey) != null
+            ) {
                 throw DuplicateBillingException(tenancyId, billingMonth, chargeKey)
             }
 
@@ -441,6 +482,48 @@ class BillingRepositoryImpl(
             )
             helper.logAudit("CHARGE_ADJUSTMENT", "CHARGE", chargeId, desc)
             journal.entry.id
+        }
+    }
+
+    override suspend fun reverseCharge(chargeId: String, reason: String): String {
+        val now = System.currentTimeMillis()
+        val txDateIso = DateUtil.todayIso(now)
+        return db.withTransaction {
+            val charge = dao.getChargeById(chargeId)
+                ?: throw ValidationException("Charge not found")
+            if (charge.status == ChargeStatus.REVERSED.name) {
+                throw ValidationException("Charge is already reversed")
+            }
+            if (charge.paidAmountPoisha > 0L) {
+                throw ValidationException(
+                    "Cannot reverse a charge with payments applied. Reverse the payment/advance first."
+                )
+            }
+            if (charge.adjustmentPoisha > 0L) {
+                throw ValidationException(
+                    "Cannot reverse a charge that already has a discount/waiver adjustment."
+                )
+            }
+            val cleanReason = reason.trim().ifBlank { "Charge reversed" }
+            val reversal = helper.reverseJournalEntry(
+                originalEntryId = charge.journalEntryId,
+                transactionDateIso = txDateIso,
+                reason = cleanReason,
+                now = now
+            )
+            dao.updateCharge(
+                charge.copy(
+                    status = ChargeStatus.REVERSED.name,
+                    updatedAt = now
+                )
+            )
+            // If linked to a utility meter reading, remove it so the user can re-enter the right reading.
+            val linkedReading = dao.getReadingForCharge(chargeId)
+            if (linkedReading != null) {
+                dao.deleteReadingById(linkedReading.id)
+            }
+            helper.logAudit("CHARGE_REVERSE", "CHARGE", chargeId, "$cleanReason (${charge.description})")
+            reversal.entry.id
         }
     }
 }

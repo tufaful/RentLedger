@@ -1,5 +1,6 @@
 package com.example.feature.settings
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,17 +40,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
+import com.example.core.common.MoneyFormatter
 import com.example.core.datastore.AppLanguage
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.LedgerCard
-import com.example.core.designsystem.MonoTextStyles
+import com.example.core.designsystem.PinVerificationDialog
+import com.example.core.designsystem.SecretOutlinedTextField
 import com.example.core.designsystem.TaskFlowTopBar
 import com.example.core.designsystem.ThemeMode
+
+private enum class PendingPinProtectedAction {
+    DISABLE_PIN,
+    CHANGE_PIN,
+    RESET_DEMO,
+    CLEAR_ALL
+}
 
 @Composable
 fun SettingsScreen(
@@ -58,12 +68,19 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isBengali = state.settings.language == AppLanguage.BENGALI
+    val bengaliNumerals = state.settings.bengaliNumerals
+
     var showOwnerDialog by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showAuditDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showResetDemoDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
+    var pendingPinAction by remember { mutableStateOf<PendingPinProtectedAction?>(null) }
+    var pinVerifyError by remember { mutableStateOf<String?>(null) }
+
+    val incorrectPinMsg = stringResource(R.string.incorrect_pin)
 
     Scaffold(
         topBar = {
@@ -81,7 +98,7 @@ fun SettingsScreen(
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
@@ -91,8 +108,8 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("settings_list"),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
             ) {
                 item {
                     LedgerCard {
@@ -147,13 +164,46 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.bengali_numerals_label), style = MaterialTheme.typography.titleSmall)
-                                Text(stringResource(R.string.bengali_numerals_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    stringResource(R.string.bengali_numerals_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Switch(
                                 checked = state.settings.bengaliNumerals,
                                 onCheckedChange = viewModel::setBengaliNumerals,
                                 modifier = Modifier.testTag("bengali_numerals_switch")
                             )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(10.dp))
+                        Text(stringResource(R.string.date_format_label), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(6.dp))
+                        val sampleIso = remember { DateUtil.todayIso() }
+                        val patterns = remember { listOf("dd MMM yyyy", "dd/MM/yyyy", "yyyy-MM-dd") }
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            patterns.forEach { pattern ->
+                                val preview = DateUtil.formatDisplayDate(
+                                    isoDate = sampleIso,
+                                    pattern = pattern,
+                                    isBengali = isBengali,
+                                    bengaliNumerals = bengaliNumerals
+                                )
+                                FilterChip(
+                                    selected = state.settings.datePattern == pattern,
+                                    onClick = { viewModel.setDatePattern(pattern) },
+                                    label = { Text(preview) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -195,11 +245,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (state.settings.pinEnabled) {
-                                OutlinedButton(onClick = viewModel::disablePin, shape = MaterialTheme.shapes.small) {
-                                    Text(stringResource(R.string.disable))
-                                }
-                            } else {
+                            if (!state.settings.pinEnabled) {
                                 Button(
                                     onClick = { showPinDialog = true },
                                     shape = MaterialTheme.shapes.small,
@@ -210,6 +256,32 @@ fun SettingsScreen(
                             }
                         }
                         if (state.settings.pinEnabled) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        pinVerifyError = null
+                                        pendingPinAction = PendingPinProtectedAction.CHANGE_PIN
+                                    },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f).testTag("change_pin_button")
+                                ) {
+                                    Text(stringResource(R.string.change_pin))
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        pinVerifyError = null
+                                        pendingPinAction = PendingPinProtectedAction.DISABLE_PIN
+                                    },
+                                    shape = MaterialTheme.shapes.small,
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    modifier = Modifier.weight(1f).testTag("disable_pin_button")
+                                ) {
+                                    Text(stringResource(R.string.disable))
+                                }
+                            }
                             Spacer(Modifier.height(8.dp))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(Modifier.height(8.dp))
@@ -220,7 +292,11 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(stringResource(R.string.biometric_unlock), style = MaterialTheme.typography.titleSmall)
-                                    Text(stringResource(R.string.biometric_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        stringResource(R.string.biometric_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 Switch(
                                     checked = state.settings.biometricEnabled,
@@ -240,7 +316,12 @@ fun SettingsScreen(
                         ) {
                             Column {
                                 Text(stringResource(R.string.immutable_audit_log), style = MaterialTheme.typography.titleMedium)
-                                Text("${state.auditLogs.size} ${stringResource(R.string.audit_log_subtitle)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val countLabel = LocalizationHelper.toDisplayDigits(state.auditLogs.size.toString(), bengaliNumerals)
+                                Text(
+                                    "$countLabel ${stringResource(R.string.audit_log_subtitle)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Text(stringResource(R.string.view), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
@@ -262,7 +343,14 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                onClick = { showResetDemoDialog = true },
+                                onClick = {
+                                    if (state.settings.pinEnabled) {
+                                        pinVerifyError = null
+                                        pendingPinAction = PendingPinProtectedAction.RESET_DEMO
+                                    } else {
+                                        showResetDemoDialog = true
+                                    }
+                                },
                                 enabled = !state.isBusy,
                                 shape = MaterialTheme.shapes.small,
                                 modifier = Modifier
@@ -272,7 +360,14 @@ fun SettingsScreen(
                                 Text(stringResource(R.string.reset_demo_data))
                             }
                             OutlinedButton(
-                                onClick = { showClearDataDialog = true },
+                                onClick = {
+                                    if (state.settings.pinEnabled) {
+                                        pinVerifyError = null
+                                        pendingPinAction = PendingPinProtectedAction.CLEAR_ALL
+                                    } else {
+                                        showClearDataDialog = true
+                                    }
+                                },
                                 enabled = !state.isBusy,
                                 shape = MaterialTheme.shapes.small,
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -296,6 +391,53 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    pendingPinAction?.let { action ->
+        val title = when (action) {
+            PendingPinProtectedAction.DISABLE_PIN -> stringResource(R.string.disable)
+            PendingPinProtectedAction.CHANGE_PIN -> stringResource(R.string.change_pin)
+            PendingPinProtectedAction.RESET_DEMO -> stringResource(R.string.reset_demo_confirm_title)
+            PendingPinProtectedAction.CLEAR_ALL -> stringResource(R.string.clear_business_confirm_title)
+        }
+        val message = when (action) {
+            PendingPinProtectedAction.DISABLE_PIN -> LocalizationHelper.localizedMsg(
+                "Enter your current PIN to disable App Lock.",
+                "অ্যাপ লক বন্ধ করতে আপনার বর্তমান পিন লিখুন।",
+                isBengali
+            )
+            PendingPinProtectedAction.CHANGE_PIN -> LocalizationHelper.localizedMsg(
+                "Enter your current PIN to set a new PIN.",
+                "নতুন পিন সেট করতে আপনার বর্তমান পিন লিখুন।",
+                isBengali
+            )
+            PendingPinProtectedAction.RESET_DEMO -> stringResource(R.string.reset_demo_confirm_msg)
+            PendingPinProtectedAction.CLEAR_ALL -> stringResource(R.string.clear_business_confirm_msg)
+        }
+        PinVerificationDialog(
+            title = title,
+            message = message,
+            confirmLabel = stringResource(R.string.ok_label),
+            errorText = pinVerifyError,
+            onConfirm = { enteredPin ->
+                if (viewModel.verifyCurrentPin(enteredPin)) {
+                    pinVerifyError = null
+                    pendingPinAction = null
+                    when (action) {
+                        PendingPinProtectedAction.DISABLE_PIN -> viewModel.disablePin()
+                        PendingPinProtectedAction.CHANGE_PIN -> showPinDialog = true
+                        PendingPinProtectedAction.RESET_DEMO -> showResetDemoDialog = true
+                        PendingPinProtectedAction.CLEAR_ALL -> showClearDataDialog = true
+                    }
+                } else {
+                    pinVerifyError = incorrectPinMsg
+                }
+            },
+            onDismiss = {
+                pinVerifyError = null
+                pendingPinAction = null
+            }
+        )
     }
 
     if (showOwnerDialog) {
@@ -339,24 +481,36 @@ fun SettingsScreen(
 
     if (showPinDialog) {
         var pin by remember { mutableStateOf("") }
+        var confirmPin by remember { mutableStateOf("") }
+        val mismatch = confirmPin.isNotEmpty() && pin != confirmPin
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.set_pin_title)) },
             text = {
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        val ascii = com.example.core.common.MoneyFormatter.toAsciiDigits(it)
-                        if (ascii.length <= 8 && ascii.all { ch -> ch in '0'..'9' }) pin = ascii
-                    },
-                    label = { Text(stringResource(R.string.pin_hint)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecretOutlinedTextField(
+                        value = pin,
+                        onValueChange = {
+                            val ascii = MoneyFormatter.toAsciiDigits(it)
+                            if (ascii.length <= 8 && ascii.all { ch -> ch in '0'..'9' }) pin = ascii
+                        },
+                        label = stringResource(R.string.pin_hint),
+                        keyboardType = KeyboardType.NumberPassword
+                    )
+                    SecretOutlinedTextField(
+                        value = confirmPin,
+                        onValueChange = {
+                            val ascii = MoneyFormatter.toAsciiDigits(it)
+                            if (ascii.length <= 8 && ascii.all { ch -> ch in '0'..'9' }) confirmPin = ascii
+                        },
+                        label = stringResource(R.string.confirm_pin_label),
+                        keyboardType = KeyboardType.NumberPassword,
+                        isError = mismatch,
+                        supportingText = if (mismatch) stringResource(R.string.pin_mismatch) else null
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -364,9 +518,9 @@ fun SettingsScreen(
                         viewModel.setupPin(pin)
                         showPinDialog = false
                     },
-                    enabled = pin.length in 4..8
+                    enabled = pin.length in 4..8 && pin == confirmPin
                 ) {
-                    Text(stringResource(R.string.enable_pin))
+                    Text(stringResource(R.string.save))
                 }
             },
             dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text(stringResource(R.string.cancel)) } }
@@ -374,17 +528,31 @@ fun SettingsScreen(
     }
 
     if (showAuditDialog) {
+        val countLabel = LocalizationHelper.toDisplayDigits(state.auditLogs.size.toString(), bengaliNumerals)
         AlertDialog(
             onDismissRequest = { showAuditDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
-            title = { Text("${stringResource(R.string.immutable_audit_log)} (${state.auditLogs.size})") },
+            title = { Text("${stringResource(R.string.immutable_audit_log)} ($countLabel)") },
             text = {
-                LazyColumn(modifier = Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(modifier = Modifier.height(320.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.auditLogs, key = { it.id }) { log ->
-                        Column {
-                            Text("${log.action} • ${log.entityType}", style = MaterialTheme.typography.titleSmall)
-                            Text(log.detailsJson, style = MonoTextStyles.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = LocalizationHelper.auditActionLabel(log.action, isBengali),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = LocalizationHelper.readableAuditDetails(log.detailsJson, isBengali),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = LocalizationHelper.formatTimestamp(log.createdAt, isBengali, bengaliNumerals),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            Spacer(Modifier.height(4.dp))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }

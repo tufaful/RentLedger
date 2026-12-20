@@ -115,8 +115,8 @@ object MonoTextStyles {
     val Large = TextStyle(
         fontFamily = JetBrainsMonoFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
         letterSpacing = (-0.2).sp,
         fontFeatureSettings = "tnum"
     )

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.LedgerCard
 
 @Composable
@@ -46,16 +47,15 @@ fun MoreScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag("more_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
     ) {
         item {
             Text(
                 text = stringResource(R.string.operations_settings),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.more_subtitle),
                 style = MaterialTheme.typography.bodySmall,
@@ -137,26 +137,31 @@ private fun MoreMenuRow(
     tag: String,
     onClick: () -> Unit
 ) {
-    LedgerCard(onClick = onClick, modifier = Modifier.testTag(tag)) {
+    LedgerCard(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = AppSpacing.CardPadding, vertical = AppSpacing.CompactCardPadding),
+        modifier = Modifier.testTag(tag)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(20.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

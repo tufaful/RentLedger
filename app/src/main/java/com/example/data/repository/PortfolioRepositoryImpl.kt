@@ -178,6 +178,19 @@ class PortfolioRepositoryImpl(
         }
     }
 
+    override suspend fun archiveUnit(unitId: String) {
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            val unit = dao.getUnitById(unitId) ?: throw ValidationException("Unit not found")
+            val active = db.tenantTenancyDao().getActiveTenancyForUnit(unitId)
+            if (active != null) {
+                throw ValidationException("End the active tenancy before archiving this unit")
+            }
+            dao.updateUnitStatus(unitId, UnitStatus.ARCHIVED.name, now)
+            helper.logAudit("UNIT_ARCHIVE", "UNIT", unitId, "Archived unit ${unit.unitNumber}")
+        }
+    }
+
     override fun observePropertySummaries(billingMonth: String): Flow<List<PropertyFinancialSummary>> {
         return combine(
             dao.observeActiveProperties(),

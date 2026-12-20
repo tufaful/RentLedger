@@ -25,12 +25,121 @@ object LocalizationHelper {
 
     fun localizedMsg(en: String, bn: String): String = if (isSystemBengali()) bn else en
 
+    fun localizedMsg(en: String, bn: String, isBengali: Boolean): String = if (isBengali) bn else en
+
     fun toDisplayDigits(input: String, bengaliNumerals: Boolean): String {
         if (!bengaliNumerals) return input
         val bn = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
         return buildString(input.length) {
             for (c in input) {
                 if (c in '0'..'9') append(bn[c - '0']) else append(c)
+            }
+        }
+    }
+
+    fun auditActionLabel(action: String, isBengali: Boolean): String {
+        if (!isBengali) return action.replace("_", " ").lowercase()
+            .replaceFirstChar { it.uppercase() }
+        return when (action.uppercase()) {
+            "GENERATE_RENT" -> "মাসিক ভাড়া বিল তৈরি"
+            "MANUAL_CHARGE" -> "ম্যানুয়াল চার্জ যোগ"
+            "UTILITY_BILL" -> "মিটার রিডিং বিল"
+            "UTILITY_METER_BASELINE" -> "মিটারের প্রারম্ভিক রিডিং"
+            "CHARGE_ADJUSTMENT" -> "ডিসকাউন্ট / মওকুফ"
+            "CHARGE_REVERSE" -> "ভুল চার্জ বাতিল"
+            "PAYMENT_POST" -> "পেমেন্ট গ্রহণ"
+            "PAYMENT_REVERSE" -> "পেমেন্ট বাতিল (রিভার্স)"
+            "ADVANCE_APPLY" -> "অগ্রিম সমন্বয়"
+            "ADVANCE_REVERSE" -> "অগ্রিম সমন্বয় বাতিল"
+            "DEPOSIT_RECEIVE" -> "জামানত গ্রহণ"
+            "DEPOSIT_APPLY" -> "বকেয়ায় জামানত সমন্বয়"
+            "DEPOSIT_DEDUCT" -> "জামানত থেকে কর্তন"
+            "DEPOSIT_REFUND" -> "জামানত ফেরত"
+            "DRAFT_CREATE" -> "খসড়া খরচ তৈরি"
+            "DRAFT_UPDATE" -> "খসড়া খরচ সম্পাদনা"
+            "EXPENSE_POST" -> "খরচ পোস্ট"
+            "EXPENSE_REVERSE" -> "খরচ বাতিল (রিভার্স)"
+            "UNIT_ARCHIVE" -> "ইউনিট আর্কাইভ"
+            "TENANCY_UPDATE" -> "চুক্তির তথ্য হালনাগাদ"
+            "TENANT_ARCHIVE" -> "ভাড়াটিয়া আর্কাইভ"
+            "TENANT_RESTORE" -> "ভাড়াটিয়া পুনরুদ্ধার"
+            "PROPERTY_ARCHIVE" -> "প্রপার্টি আর্কাইভ"
+            "PROPERTY_RESTORE" -> "প্রপার্টি পুনরুদ্ধার"
+            "BACKUP_EXPORT" -> "এনক্রিপ্টেড ব্যাকআপ তৈরি"
+            "BACKUP_RESTORE" -> "ব্যাকআপ রিস্টোর"
+            else -> action.replace("_", " ")
+        }
+    }
+
+    fun readableAuditDetails(raw: String, isBengali: Boolean): String {
+        val cleaned = raw.trim()
+        if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
+            val messageMatch = Regex(""""(?:message|summary|detail|reason|title)"\s*:\s*"([^"]+)"""")
+                .find(cleaned)
+                ?.groupValues
+                ?.getOrNull(1)
+            if (!messageMatch.isNullOrBlank()) return messageMatch
+            return cleaned
+                .removeSurrounding("{", "}")
+                .replace("\"", "")
+                .replace(",", " • ")
+                .replace(":", ": ")
+        }
+        return if (cleaned.isBlank()) {
+            if (isBengali) "বিস্তারিত তথ্য নেই" else "No additional details"
+        } else cleaned
+    }
+
+    fun formatTimestamp(
+        millis: Long,
+        isBengali: Boolean,
+        bengaliNumerals: Boolean,
+        pattern: String = DateUtil.defaultDisplayPattern
+    ): String {
+        val iso = DateUtil.todayIso(millis)
+        val dateStr = DateUtil.formatDisplayDate(
+            isoDate = iso,
+            pattern = pattern,
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals
+        )
+        val sdf = java.text.SimpleDateFormat("hh:mm a", Locale.US)
+        val timeRaw = sdf.format(java.util.Date(millis))
+        val timeStr = if (bengaliNumerals) toDisplayDigits(timeRaw, true) else timeRaw
+        return "$dateStr, $timeStr"
+    }
+
+    fun journalSourceLabel(sourceType: String, isBengali: Boolean): String {
+        val key = sourceType.trim().uppercase()
+        return if (!isBengali) {
+            when (key) {
+                "PAYMENT" -> "Rent Payment"
+                "CHARGE", "RENT_CHARGE", "MONTHLY_RENT" -> "Rent Bill"
+                "UTILITY_CHARGE", "UTILITY_BILL" -> "Utility Bill"
+                "ADJUSTMENT", "CHARGE_ADJUSTMENT" -> "Adjustment / Waiver"
+                "ADVANCE_APPLY" -> "Advance Applied"
+                "DEPOSIT_RECEIVE" -> "Deposit Received"
+                "DEPOSIT_DEDUCT" -> "Deposit Deducted"
+                "DEPOSIT_REFUND" -> "Deposit Refunded"
+                "DEPOSIT_APPLY" -> "Deposit Applied"
+                "EXPENSE" -> "Expense"
+                "REVERSAL" -> "Reversal"
+                else -> key.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+            }
+        } else {
+            when (key) {
+                "PAYMENT" -> "ভাড়া আদায়"
+                "CHARGE", "RENT_CHARGE", "MONTHLY_RENT" -> "ভাড়া বিল"
+                "UTILITY_CHARGE", "UTILITY_BILL" -> "ইউটিলিটি বিল"
+                "ADJUSTMENT", "CHARGE_ADJUSTMENT" -> "ডিসকাউন্ট / মওকুফ"
+                "ADVANCE_APPLY" -> "অগ্রিম সমন্বয়"
+                "DEPOSIT_RECEIVE" -> "জামানত গ্রহণ"
+                "DEPOSIT_DEDUCT" -> "জামানত কর্তন"
+                "DEPOSIT_REFUND" -> "জামানত ফেরত"
+                "DEPOSIT_APPLY" -> "বকেয়ায় জামানত"
+                "EXPENSE" -> "খরচ"
+                "REVERSAL" -> "সংশোধনী (রিভার্স)"
+                else -> key.replace("_", " ")
             }
         }
     }

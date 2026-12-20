@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -49,9 +51,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,16 +66,23 @@ import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
-import com.example.core.designsystem.ConfirmationDialog
+import com.example.core.designsystem.AppSpacing
+import com.example.core.designsystem.AttachmentPreviewDialog
+import com.example.core.designsystem.DatePickerField
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.storage.AttachmentStorage
 import com.example.domain.model.Expense
 import com.example.domain.model.ExpenseStatus
 import com.example.domain.model.UnitStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ExpensesScreen(
@@ -86,6 +97,15 @@ fun ExpensesScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<Expense?>(null) }
     var reverseTarget by remember { mutableStateOf<Expense?>(null) }
+    var reverseReason by remember { mutableStateOf("") }
+    var previewReceipt by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var dialogError by remember { mutableStateOf<String?>(null) }
+
+    val isBn = LocalizationHelper.isCurrentLocaleBengali()
+    val datePattern = LocalDatePattern.current
+    LaunchedEffect(isBn, bengaliNumerals) {
+        viewModel.setLanguagePrefs(isBn, bengaliNumerals)
+    }
 
     LaunchedEffect(postedEntryId) {
         postedEntryId?.let { id ->
@@ -100,7 +120,6 @@ fun ExpensesScreen(
         }
     }
 
-    val isBn = LocalizationHelper.isCurrentLocaleBengali()
     val ownerReversalText = stringResource(R.string.owner_reversal_default)
     val categoryMap = remember(state.categories) { state.categories.associateBy { it.id } }
     val propertyMap = remember(state.properties) { state.properties.associateBy { it.id } }
@@ -126,7 +145,7 @@ fun ExpensesScreen(
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
@@ -134,8 +153,8 @@ fun ExpensesScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
             ) {
                 item {
                     Row(
@@ -151,7 +170,10 @@ fun ExpensesScreen(
                             )
                         }
                         FilledTonalButton(
-                            onClick = { showCreateDialog = true },
+                            onClick = {
+                                dialogError = null
+                                showCreateDialog = true
+                            },
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.testTag("add_expense_button")
                         ) {
@@ -250,7 +272,7 @@ fun ExpensesScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(exp.title, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "$cat • $prop$unitLabel • ${DateUtil.formatDisplayDate(exp.expenseDateIso)}",
+                                        "$cat • $prop$unitLabel • ${DateUtil.formatDisplayDate(exp.expenseDateIso, pattern = datePattern, isBengali = isBn, bengaliNumerals = bengaliNumerals)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -269,6 +291,18 @@ fun ExpensesScreen(
                                     }
                                 )
                             }
+                            if (!exp.receiptAttachmentId.isNullOrBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                TextButton(
+                                    onClick = { previewReceipt = exp.title to exp.receiptAttachmentId },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("view_receipt_${exp.id}")
+                                ) {
+                                    Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.view_receipt))
+                                }
+                            }
                             Spacer(Modifier.height(10.dp))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(Modifier.height(8.dp))
@@ -283,14 +317,26 @@ fun ExpensesScreen(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (exp.status == ExpenseStatus.DRAFT) {
-                                        OutlinedButton(onClick = { editTarget = exp }, shape = MaterialTheme.shapes.small) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                dialogError = null
+                                                editTarget = exp
+                                            },
+                                            shape = MaterialTheme.shapes.small
+                                        ) {
                                             Text(stringResource(R.string.edit_draft))
                                         }
                                         Button(onClick = { viewModel.postExpense(exp.id) }, shape = MaterialTheme.shapes.small) {
                                             Text(stringResource(R.string.post_now))
                                         }
                                     } else if (exp.status == ExpenseStatus.POSTED) {
-                                        OutlinedButton(onClick = { reverseTarget = exp }, shape = MaterialTheme.shapes.small) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                reverseReason = ""
+                                                reverseTarget = exp
+                                            },
+                                            shape = MaterialTheme.shapes.small
+                                        ) {
                                             Text(stringResource(R.string.reverse_action))
                                         }
                                     }
@@ -308,11 +354,16 @@ fun ExpensesScreen(
             initial = editTarget,
             defaultPropertyId = state.selectedPropertyId,
             state = state,
+            isBn = isBn,
+            bengaliNumerals = bengaliNumerals,
+            inlineError = dialogError,
             onDismiss = {
+                dialogError = null
                 showCreateDialog = false
                 editTarget = null
             },
             onSave = { propId, unitId, catId, title, amt, method, dateIso, receiptUri, notes, postNow ->
+                dialogError = null
                 viewModel.saveAndMaybePostExpense(
                     id = editTarget?.id,
                     propertyId = propId,
@@ -324,25 +375,60 @@ fun ExpensesScreen(
                     dateIso = dateIso,
                     receiptUri = receiptUri,
                     notes = notes,
-                    postImmediately = postNow
+                    postImmediately = postNow,
+                    onResult = { ok, err ->
+                        if (ok) {
+                            showCreateDialog = false
+                            editTarget = null
+                        } else {
+                            dialogError = err
+                        }
+                    }
                 )
-                showCreateDialog = false
-                editTarget = null
             }
         )
     }
 
     reverseTarget?.let { exp ->
-        ConfirmationDialog(
-            title = stringResource(R.string.reverse_expense_title),
-            message = stringResource(R.string.reverse_expense_msg),
-            confirmLabel = stringResource(R.string.reverse_action),
-            isDestructive = true,
-            onConfirm = {
-                viewModel.reverseExpense(exp.id, ownerReversalText)
-                reverseTarget = null
+        AlertDialog(
+            onDismissRequest = { reverseTarget = null },
+            title = { Text(stringResource(R.string.reverse_expense_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.reverse_expense_msg), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = reverseReason,
+                        onValueChange = { reverseReason = it },
+                        label = { Text(stringResource(R.string.reversal_reason_label)) },
+                        placeholder = { Text(ownerReversalText) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("reverse_expense_reason_input")
+                    )
+                }
             },
-            onDismiss = { reverseTarget = null }
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.reverseExpense(exp.id, reverseReason.ifBlank { ownerReversalText })
+                        reverseTarget = null
+                    }
+                ) {
+                    Text(stringResource(R.string.reverse_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { reverseTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    previewReceipt?.let { (title, uri) ->
+        AttachmentPreviewDialog(
+            title = title,
+            uriString = uri,
+            onDismiss = { previewReceipt = null }
         )
     }
 }
@@ -353,6 +439,9 @@ private fun ExpenseFormDialog(
     initial: Expense?,
     defaultPropertyId: String?,
     state: ExpensesUiState,
+    isBn: Boolean,
+    bengaliNumerals: Boolean,
+    inlineError: String?,
     onDismiss: () -> Unit,
     onSave: (propId: String?, unitId: String?, catId: String, title: String, amt: String, method: String, dateIso: String, receiptUri: String?, notes: String, postNow: Boolean) -> Unit
 ) {
@@ -382,10 +471,25 @@ private fun ExpenseFormDialog(
     var receiptUri by remember { mutableStateOf(initial?.receiptAttachmentId) }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var postNow by remember { mutableStateOf(true) }
+    var localPhotoError by remember { mutableStateOf<String?>(null) }
 
-    val isBn = LocalizationHelper.isCurrentLocaleBengali()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photoSaveFailedText = stringResource(R.string.photo_save_failed)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) receiptUri = uri.toString()
+        if (uri != null) {
+            scope.launch {
+                val persisted = withContext(Dispatchers.IO) {
+                    AttachmentStorage.persistImageUri(context, uri, AttachmentStorage.Bucket.RECEIPTS)
+                }
+                if (persisted != null) {
+                    localPhotoError = null
+                    receiptUri = persisted
+                } else {
+                    localPhotoError = photoSaveFailedText
+                }
+            }
+        }
     }
 
     AlertDialog(
@@ -398,6 +502,9 @@ private fun ExpenseFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                (inlineError ?: localPhotoError)?.let { err ->
+                    Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 ExposedDropdownMenuBox(expanded = catOpen, onExpandedChange = { catOpen = !catOpen }) {
                     OutlinedTextField(
                         value = selectedCategory?.let { LocalizationHelper.expenseCategoryName(it, isBn) }
@@ -406,7 +513,7 @@ private fun ExpenseFormDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.category_required)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = catOpen, onDismissRequest = { catOpen = false }) {
                         state.categories.forEach { cat ->
@@ -424,7 +531,7 @@ private fun ExpenseFormDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.property_optional)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = propOpen, onDismissRequest = { propOpen = false }) {
                         DropdownMenuItem(
@@ -458,7 +565,7 @@ private fun ExpenseFormDialog(
                             readOnly = true,
                             label = { Text(stringResource(R.string.unit_optional)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitOpen) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                         )
                         ExposedDropdownMenu(expanded = unitOpen, onDismissRequest = { unitOpen = false }) {
                             DropdownMenuItem(
@@ -499,7 +606,7 @@ private fun ExpenseFormDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.paid_from_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = methodOpen) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = methodOpen, onDismissRequest = { methodOpen = false }) {
                         state.paymentMethods.forEach { m ->
@@ -510,11 +617,12 @@ private fun ExpenseFormDialog(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text(stringResource(R.string.expense_date_label)) },
-                    singleLine = true,
+                DatePickerField(
+                    label = stringResource(R.string.expense_date_label),
+                    valueIso = dateIso,
+                    onDateSelected = { dateIso = it },
+                    isBengali = isBn,
+                    bengaliNumerals = bengaliNumerals,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(

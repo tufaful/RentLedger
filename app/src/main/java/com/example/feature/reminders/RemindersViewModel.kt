@@ -24,6 +24,19 @@ class RemindersViewModel(
 ) : ViewModel() {
 
     private val statusMessage = MutableStateFlow<String?>(null)
+    private var isBengali: Boolean = false
+    private var bengaliNumerals: Boolean = false
+    private var hasInitialSynced: Boolean = false
+
+    fun setLanguagePrefs(isBengali: Boolean, bengaliNumerals: Boolean) {
+        val changed = this.isBengali != isBengali || this.bengaliNumerals != bengaliNumerals
+        this.isBengali = isBengali
+        this.bengaliNumerals = bengaliNumerals
+        if (!hasInitialSynced || changed) {
+            hasInitialSynced = true
+            refreshReminders(showToast = false)
+        }
+    }
 
     val uiState: StateFlow<RemindersUiState> = combine(
         systemRepository.observeReminders(),
@@ -36,19 +49,22 @@ class RemindersViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RemindersUiState())
 
-    init {
-        refreshReminders()
-    }
-
-    fun refreshReminders() {
+    fun refreshReminders(showToast: Boolean = true) {
         viewModelScope.launch {
             runCatching {
-                systemRepository.refreshAutomatedReminders(DateUtil.todayIso())
-            }.onSuccess {
-                statusMessage.value = LocalizationHelper.localizedMsg(
-                    "Automated rent & expiry reminders synced.",
-                    "স্বয়ংক্রিয় ভাড়া ও মেয়াদ রিমাইন্ডার আপডেট হয়েছে।"
+                systemRepository.refreshAutomatedReminders(
+                    todayIso = DateUtil.todayIso(),
+                    isBengali = isBengali,
+                    bengaliNumerals = bengaliNumerals
                 )
+            }.onSuccess {
+                if (showToast) {
+                    statusMessage.value = LocalizationHelper.localizedMsg(
+                        "Automated rent & expiry reminders synced.",
+                        "স্বয়ংক্রিয় ভাড়া ও মেয়াদ রিমাইন্ডার আপডেট হয়েছে।",
+                        isBengali
+                    )
+                }
             }
         }
     }

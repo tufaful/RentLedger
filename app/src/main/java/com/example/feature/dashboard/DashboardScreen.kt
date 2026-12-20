@@ -1,6 +1,8 @@
 package com.example.feature.dashboard
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AddCard
@@ -26,7 +30,6 @@ import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -34,6 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -43,6 +47,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +62,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.common.DateUtil
+import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
 import com.example.domain.model.DashboardSummary
@@ -89,14 +99,36 @@ fun DashboardScreen(
 
     val summary = state.summary ?: return
 
+    val isBengali = LocalizationHelper.isCurrentLocaleBengali()
+    val datePattern = LocalDatePattern.current
+    val currentYearMonth = DateUtil.currentYearMonth()
+    val periodLabel = if (state.annualMode) {
+        val rawYear = state.billingMonth.take(4)
+        LocalizationHelper.toDisplayDigits(rawYear, bengaliNumerals)
+    } else {
+        DateUtil.formatMonthYear(
+            billingMonth = state.billingMonth,
+            short = true,
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals
+        )
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(
+            horizontal = AppSpacing.ScreenHorizontal,
+            vertical = AppSpacing.ScreenVertical
+        ),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
     ) {
         item {
             DashboardHeaderFilters(
                 state = state,
+                periodLabel = periodLabel,
+                canGoNextMonth = state.billingMonth < currentYearMonth,
+                onPreviousMonth = viewModel::previousMonth,
+                onNextMonth = viewModel::nextMonth,
                 onAnnualModeChange = viewModel::setAnnualMode,
                 onSelectProperty = viewModel::selectProperty
             )
@@ -105,11 +137,7 @@ fun DashboardScreen(
         item {
             HeroNoiCard(
                 summary = summary,
-                periodLabel = if (state.annualMode) {
-                    DateUtil.formatMonthYear(state.billingMonth, short = true).split(" ").lastOrNull() ?: state.billingMonth.take(4)
-                } else {
-                    DateUtil.formatMonthYear(state.billingMonth, short = true)
-                },
+                periodLabel = periodLabel,
                 bengaliNumerals = bengaliNumerals,
                 onIncomeClick = onNavigateToCollect,
                 onExpenseClick = onNavigateToExpenses
@@ -139,7 +167,11 @@ fun DashboardScreen(
         }
 
         item {
-            CollectionChartCard(chartPoints = summary.chartPoints)
+            CollectionChartCard(
+                chartPoints = summary.chartPoints,
+                isBengali = isBengali,
+                bengaliNumerals = bengaliNumerals
+            )
         }
 
         item {
@@ -148,25 +180,20 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.recent_transactions),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (summary.recentEntries.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.tap_for_details),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.recent_transactions),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 TextButton(
                     onClick = onNavigateToLedger,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier.testTag("dashboard_view_ledger_button")
                 ) {
-                    Text(stringResource(R.string.view_ledger))
+                    Text(
+                        text = stringResource(R.string.view_ledger),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
         }
@@ -183,8 +210,14 @@ fun DashboardScreen(
             }
         } else {
             item {
-                LedgerCard {
-                    summary.recentEntries.take(6).forEachIndexed { idx, item ->
+                val recentSlice = summary.recentEntries.take(5)
+                LedgerCard(
+                    contentPadding = PaddingValues(
+                        horizontal = AppSpacing.CompactCardPadding,
+                        vertical = 4.dp
+                    )
+                ) {
+                    recentSlice.forEachIndexed { idx, item ->
                         val totalAmt = item.lines.sumOf { it.debitPoisha }
                         val isCreditIncome = item.entry.sourceType in listOf("PAYMENT", "DEPOSIT_RECEIVE")
                         val isExpense = item.entry.sourceType in listOf("EXPENSE", "DEPOSIT_REFUND")
@@ -199,13 +232,14 @@ fun DashboardScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
+                                    .heightIn(min = 48.dp)
+                                    .padding(vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val badgeBg = when {
@@ -220,7 +254,7 @@ fun DashboardScreen(
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
+                                            .size(30.dp)
                                             .clip(CircleShape)
                                             .background(badgeBg),
                                         contentAlignment = Alignment.Center
@@ -229,7 +263,7 @@ fun DashboardScreen(
                                             imageVector = if (isExpense) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
                                             contentDescription = null,
                                             tint = badgeFg,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
@@ -241,7 +275,14 @@ fun DashboardScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${DateUtil.formatDisplayDate(item.entry.transactionDateIso)} • ${item.entry.entryNumber}",
+                                            text = "${
+                                                DateUtil.formatDisplayDate(
+                                                    isoDate = item.entry.transactionDateIso,
+                                                    pattern = datePattern,
+                                                    isBengali = isBengali,
+                                                    bengaliNumerals = bengaliNumerals
+                                                )
+                                            } • ${LocalizationHelper.journalSourceLabel(item.entry.sourceType, isBengali)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -249,13 +290,14 @@ fun DashboardScreen(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(6.dp))
                                 MoneyText(
                                     formatted = MoneyFormatter.formatBdt(
                                         amountPoisha = if (isExpense) -totalAmt else totalAmt,
                                         showSign = isCreditIncome,
                                         bengaliNumerals = bengaliNumerals
                                     ),
+                                    style = MonoTextStyles.Small,
                                     color = when {
                                         isCreditIncome -> MaterialTheme.colorScheme.tertiary
                                         isExpense -> MaterialTheme.colorScheme.error
@@ -266,11 +308,11 @@ fun DashboardScreen(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.transaction_details),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
-                        if (idx < summary.recentEntries.take(6).lastIndex) {
+                        if (idx < recentSlice.lastIndex) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
@@ -283,37 +325,119 @@ fun DashboardScreen(
 @Composable
 private fun DashboardHeaderFilters(
     state: DashboardUiState,
+    periodLabel: String,
+    canGoNextMonth: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
     onAnnualModeChange: (Boolean) -> Unit,
     onSelectProperty: (String?) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.ItemGap)) {
+        // Merged single-row Period Picker + Monthly/Annual toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(R.string.portfolio_overview),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.testTag("period_segmented_row")) {
+            if (!state.annualMode) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(1.1f)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onPreviousMonth,
+                            modifier = Modifier.testTag("dashboard_prev_month")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.previous_month),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = periodLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("dashboard_month_label")
+                        )
+                        IconButton(
+                            onClick = onNextMonth,
+                            enabled = canGoNextMonth,
+                            modifier = Modifier.testTag("dashboard_next_month")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.next_month),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = periodLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.testTag("dashboard_month_label")
+                        )
+                    }
+                }
+            }
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .weight(0.95f)
+                    .testTag("period_segmented_row")
+            ) {
                 SegmentedButton(
                     selected = !state.annualMode,
                     onClick = { onAnnualModeChange(false) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    icon = {},
                     modifier = Modifier.testTag("period_monthly_button")
                 ) {
-                    Text(stringResource(R.string.monthly), style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        text = stringResource(R.string.monthly),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 SegmentedButton(
                     selected = state.annualMode,
                     onClick = { onAnnualModeChange(true) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    icon = {},
                     modifier = Modifier.testTag("period_annual_button")
                 ) {
-                    Text(stringResource(R.string.annual), style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        text = stringResource(R.string.annual),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -322,12 +446,12 @@ private fun DashboardHeaderFilters(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.ItemGap)
         ) {
             FilterChip(
                 selected = state.selectedPropertyId == null,
                 onClick = { onSelectProperty(null) },
-                label = { Text(stringResource(R.string.all_properties)) },
+                label = { Text(stringResource(R.string.all_properties), maxLines = 1) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary
@@ -365,8 +489,8 @@ private fun HeroNoiCard(
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -375,8 +499,12 @@ private fun HeroNoiCard(
             ) {
                 Text(
                     text = "${stringResource(R.string.net_operating_income)} • $periodLabel",
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(99.dp),
                     color = MaterialTheme.colorScheme.primary,
@@ -385,19 +513,18 @@ private fun HeroNoiCard(
                     Text(
                         text = "BDT ৳",
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }
             Text(
                 text = MoneyFormatter.formatBdt(summary.netOperatingIncomePoisha, bengaliNumerals = bengaliNumerals),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.testTag("dashboard_noi_amount")
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
             ) {
                 Surface(
                     onClick = onIncomeClick,
@@ -408,14 +535,29 @@ private fun HeroNoiCard(
                         .testTag("hero_income_tile")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.total_rent_collection),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.total_rent_collection),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.tap_to_collect_hint),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         MoneyText(
                             formatted = MoneyFormatter.formatBdt(summary.totalRentCollectionPoisha, bengaliNumerals = bengaliNumerals),
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -431,14 +573,29 @@ private fun HeroNoiCard(
                         .testTag("hero_expense_tile")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.total_expenses),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.total_expenses),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.tap_to_add_expense_hint),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         MoneyText(
                             formatted = MoneyFormatter.formatBdt(summary.totalExpensesPoisha, bengaliNumerals = bengaliNumerals),
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -458,59 +615,56 @@ private fun QuickActionsStrip(
     onDepositsClick: () -> Unit,
     onReportsClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.quick_actions),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+    // Single compact row of all 5 primary actions
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.ItemGap)
+    ) {
+        QuickActionChipCard(
+            icon = Icons.Filled.AddCard,
+            label = stringResource(R.string.collect),
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            tag = "quick_action_collect",
+            onClick = onCollectClick,
+            modifier = Modifier.weight(1f)
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            QuickActionChipCard(
-                icon = Icons.Filled.AddCard,
-                label = stringResource(R.string.collect),
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                tag = "quick_action_collect",
-                onClick = onCollectClick
-            )
-            QuickActionChipCard(
-                icon = Icons.Filled.RequestQuote,
-                label = stringResource(R.string.add_expense),
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                tag = "quick_action_expense",
-                onClick = onExpenseClick
-            )
-            QuickActionChipCard(
-                icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                label = stringResource(R.string.billing_short),
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                tag = "quick_action_billing",
-                onClick = onBillingClick
-            )
-            QuickActionChipCard(
-                icon = Icons.Filled.VerifiedUser,
-                label = stringResource(R.string.deposits_short),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                tag = "quick_action_deposits",
-                onClick = onDepositsClick
-            )
-            QuickActionChipCard(
-                icon = Icons.Filled.Assessment,
-                label = stringResource(R.string.reports_short),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                tag = "quick_action_reports",
-                onClick = onReportsClick
-            )
-        }
+        QuickActionChipCard(
+            icon = Icons.Filled.RequestQuote,
+            label = stringResource(R.string.expense_short),
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            tag = "quick_action_expense",
+            onClick = onExpenseClick,
+            modifier = Modifier.weight(1f)
+        )
+        QuickActionChipCard(
+            icon = Icons.AutoMirrored.Filled.ReceiptLong,
+            label = stringResource(R.string.billing_compact),
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            tag = "quick_action_billing",
+            onClick = onBillingClick,
+            modifier = Modifier.weight(1f)
+        )
+        QuickActionChipCard(
+            icon = Icons.Filled.VerifiedUser,
+            label = stringResource(R.string.deposits_short),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tag = "quick_action_deposits",
+            onClick = onDepositsClick,
+            modifier = Modifier.weight(1f)
+        )
+        QuickActionChipCard(
+            icon = Icons.Filled.Assessment,
+            label = stringResource(R.string.reports_short),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tag = "quick_action_reports",
+            onClick = onReportsClick,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -521,19 +675,22 @@ private fun QuickActionChipCard(
     containerColor: Color,
     contentColor: Color,
     tag: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.small,
         color = containerColor,
         contentColor = contentColor,
-        modifier = Modifier.testTag(tag)
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag(tag)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Icon(
                 imageVector = icon,
@@ -542,8 +699,9 @@ private fun QuickActionChipCard(
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -559,15 +717,17 @@ private fun CompactMetricGrid(
     onReceivablesClick: () -> Unit,
     onDepositsClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
         ) {
+            val occVal = "${LocalizationHelper.toDisplayDigits(summary.occupiedUnits.toString(), bengaliNumerals)} / ${LocalizationHelper.toDisplayDigits(summary.totalUnits.toString(), bengaliNumerals)}"
+            val occSubRaw = stringResource(R.string.dashboard_occupancy_subtitle, summary.totalProperties, summary.vacantUnits)
             KpiMiniCard(
                 title = stringResource(R.string.occupancy),
-                value = "${summary.occupiedUnits} / ${summary.totalUnits}",
-                subtitle = stringResource(R.string.dashboard_occupancy_subtitle, summary.totalProperties, summary.vacantUnits),
+                value = occVal,
+                subtitle = LocalizationHelper.toDisplayDigits(occSubRaw, bengaliNumerals),
                 icon = Icons.Filled.Apartment,
                 accentColor = MaterialTheme.colorScheme.tertiary,
                 onClick = onOccupancyClick,
@@ -577,7 +737,7 @@ private fun CompactMetricGrid(
                 title = stringResource(if (annualMode) R.string.annual_rent else R.string.current_month_rent),
                 value = MoneyFormatter.formatBdt(summary.currentMonthRentBilledPoisha, bengaliNumerals = bengaliNumerals),
                 subtitle = stringResource(R.string.billed_this_period),
-                icon = Icons.Filled.ReceiptLong,
+                icon = Icons.AutoMirrored.Filled.ReceiptLong,
                 accentColor = MaterialTheme.colorScheme.primary,
                 onClick = onBillingClick,
                 modifier = Modifier.weight(1f).testTag("kpi_billing_card")
@@ -585,10 +745,11 @@ private fun CompactMetricGrid(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
         ) {
+            val allTimeSuffix = stringResource(R.string.all_time_suffix)
             KpiMiniCard(
-                title = stringResource(R.string.receivables),
+                title = "${stringResource(R.string.receivables)} $allTimeSuffix",
                 value = MoneyFormatter.formatBdt(summary.outstandingReceivablesPoisha, bengaliNumerals = bengaliNumerals),
                 subtitle = stringResource(R.string.open_tenant_dues),
                 icon = Icons.Filled.Schedule,
@@ -598,7 +759,7 @@ private fun CompactMetricGrid(
                 modifier = Modifier.weight(1f).testTag("kpi_receivables_card")
             )
             KpiMiniCard(
-                title = stringResource(R.string.deposit_liability),
+                title = "${stringResource(R.string.deposit_liability)} $allTimeSuffix",
                 value = MoneyFormatter.formatBdt(summary.securityDepositLiabilityPoisha, bengaliNumerals = bengaliNumerals),
                 subtitle = stringResource(R.string.held_as_liability),
                 icon = Icons.Filled.VerifiedUser,
@@ -621,7 +782,11 @@ private fun KpiMiniCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    LedgerCard(modifier = modifier, onClick = onClick) {
+    LedgerCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(AppSpacing.CompactCardPadding)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -635,20 +800,21 @@ private fun KpiMiniCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = accentColor,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
         MoneyText(
             formatted = value,
             style = MonoTextStyles.Large,
             color = valueColor
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -660,75 +826,136 @@ private fun KpiMiniCard(
 }
 
 @Composable
-private fun CollectionChartCard(chartPoints: List<MonthlyChartPoint>) {
+private fun CollectionChartCard(
+    chartPoints: List<MonthlyChartPoint>,
+    isBengali: Boolean,
+    bengaliNumerals: Boolean
+) {
     val maxVal = max(
         1L,
         chartPoints.maxOfOrNull { max(it.collectedPoisha, it.outstandingPoisha) } ?: 1L
     )
-    LedgerCard {
+    var selectedMonth by remember { mutableStateOf<String?>(null) }
+    val selectedPoint = chartPoints.firstOrNull { it.billingMonth == selectedMonth }
+
+    LedgerCard(contentPadding = PaddingValues(AppSpacing.CompactCardPadding)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.collection_vs_outstanding),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.last_6_billing_months),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(R.string.collection_vs_outstanding),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LegendItem(color = MaterialTheme.colorScheme.tertiary, label = stringResource(R.string.collected_short))
                 LegendItem(color = MaterialTheme.colorScheme.error, label = stringResource(R.string.due_short))
             }
         }
-        Spacer(Modifier.height(16.dp))
+        AnimatedVisibility(visible = selectedPoint != null) {
+            selectedPoint?.let { pt ->
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = DateUtil.formatMonthYear(
+                                billingMonth = pt.billingMonth,
+                                short = true,
+                                isBengali = isBengali,
+                                bengaliNumerals = bengaliNumerals
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = MoneyFormatter.formatBdt(pt.collectedPoisha, bengaliNumerals = bengaliNumerals),
+                                style = MonoTextStyles.Small,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = MoneyFormatter.formatBdt(pt.outstandingPoisha, bengaliNumerals = bengaliNumerals),
+                                style = MonoTextStyles.Small,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(110.dp),
+                .height(86.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Bottom
         ) {
             chartPoints.forEach { pt ->
-                val collectedFraction = (pt.collectedPoisha.toFloat() / maxVal.toFloat()).coerceIn(0.04f, 1f)
-                val dueFraction = (pt.outstandingPoisha.toFloat() / maxVal.toFloat()).coerceIn(0.04f, 1f)
+                val isSelected = selectedMonth == pt.billingMonth
+                val collectedFraction = (pt.collectedPoisha.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
+                val dueFraction = (pt.outstandingPoisha.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                            else Color.Transparent
+                        )
+                        .clickable {
+                            selectedMonth = if (isSelected) null else pt.billingMonth
+                        }
+                        .padding(vertical = 2.dp)
+                        .testTag("chart_bar_${pt.billingMonth}")
                 ) {
                     Row(
-                        modifier = Modifier.height(84.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.height(64.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(12.dp)
-                                .height((84f * if (pt.collectedPoisha == 0L) 0.04f else collectedFraction).dp)
+                                .width(10.dp)
+                                .height((64f * if (pt.collectedPoisha == 0L) 0.05f else collectedFraction).dp)
                                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                                 .background(MaterialTheme.colorScheme.tertiary)
                         )
                         Box(
                             modifier = Modifier
-                                .width(12.dp)
-                                .height((84f * if (pt.outstandingPoisha == 0L) 0.04f else dueFraction).dp)
+                                .width(10.dp)
+                                .height((64f * if (pt.outstandingPoisha == 0L) 0.05f else dueFraction).dp)
                                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                                 .background(MaterialTheme.colorScheme.error)
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = DateUtil.shortMonthLabel(pt.billingMonth),
+                        text = DateUtil.shortMonthLabel(pt.billingMonth, isBengali = isBengali),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
             }
@@ -740,18 +967,19 @@ private fun CollectionChartCard(chartPoints: List<MonthlyChartPoint>) {
 private fun LegendItem(color: Color, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(8.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(color)
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
         )
     }
 }

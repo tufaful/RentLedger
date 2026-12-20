@@ -38,43 +38,48 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
+import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
+import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MonoTextStyles
+import com.example.core.designsystem.SecretOutlinedTextField
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
 
 @Composable
 fun BackupRestoreScreen(
     viewModel: BackupViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    bengaliNumerals: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var exportPassword by remember { mutableStateOf("") }
-    var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var exportPassword by rememberSaveable { mutableStateOf("") }
+    var showExportPasswordDialog by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
 
     val createBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null && exportPassword.length >= 6) {
+        val effectivePass = viewModel.consumePendingExportPassword().ifBlank { exportPassword }
+        exportPassword = ""
+        if (uri != null && effectivePass.length >= 6) {
             val fileName = "RentLedger_${DateUtil.todayIso()}.rledger"
-            viewModel.exportBackup(context, uri, exportPassword, fileName)
-            exportPassword = ""
+            viewModel.exportBackup(context, uri, effectivePass, fileName)
         }
     }
 
@@ -102,7 +107,7 @@ fun BackupRestoreScreen(
             if (state.errorMessage != null || state.statusMessage != null) {
                 Snackbar(
                     action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
                 ) {
                     Text(state.errorMessage ?: state.statusMessage ?: "")
                 }
@@ -110,8 +115,8 @@ fun BackupRestoreScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
             ) {
                 item {
                     Surface(
@@ -198,6 +203,7 @@ fun BackupRestoreScreen(
                 } else {
                     items(state.history, key = { it.id }) { h ->
                         val isBn = LocalizationHelper.isCurrentLocaleBengali()
+                        val datePattern = LocalDatePattern.current
                         val opLabel = when (h.operationType.uppercase()) {
                             "EXPORT" -> if (isBn) "রপ্তানি" else "EXPORT"
                             "RESTORE" -> if (isBn) "পুনরুদ্ধার" else "RESTORE"
@@ -209,16 +215,35 @@ fun BackupRestoreScreen(
                             "FAILED" -> if (isBn) "ব্যর্থ" else "FAILED"
                             else -> h.status
                         }
+                        val timestampStr = LocalizationHelper.formatTimestamp(
+                            millis = h.createdAt,
+                            isBengali = isBn,
+                            bengaliNumerals = bengaliNumerals,
+                            pattern = datePattern
+                        )
+                        val kbStr = LocalizationHelper.toDisplayDigits(
+                            maxOf(1L, h.sizeBytes / 1024L).toString(),
+                            bengaliNumerals
+                        )
+                        val verStr = LocalizationHelper.toDisplayDigits(
+                            h.schemaVersion.toString(),
+                            bengaliNumerals
+                        )
                         LedgerCard {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Top
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(h.fileName, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "$opLabel • ${h.sizeBytes / 1024} KB • v${h.schemaVersion}",
+                                        timestampStr,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        "$opLabel • $kbStr KB • v$verStr",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -244,27 +269,46 @@ fun BackupRestoreScreen(
     if (showExportPasswordDialog) {
         var pass1 by remember { mutableStateOf("") }
         var pass2 by remember { mutableStateOf("") }
+        val mismatch = pass2.isNotEmpty() && pass1 != pass2
         AlertDialog(
             onDismissRequest = { showExportPasswordDialog = false },
             title = { Text(stringResource(R.string.set_backup_password)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = stringResource(R.string.backup_password_lost_warning),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                     Text(stringResource(R.string.backup_password_hint), style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(
+                    SecretOutlinedTextField(
                         value = pass1,
                         onValueChange = { pass1 = it },
-                        label = { Text(stringResource(R.string.backup_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = stringResource(R.string.backup_password_label),
+                        isError = pass1.isNotEmpty() && pass1.length < 6,
+                        supportingText = if (pass1.isNotEmpty() && pass1.length < 6) {
+                            stringResource(R.string.backup_password_hint)
+                        } else null
                     )
-                    OutlinedTextField(
+                    SecretOutlinedTextField(
                         value = pass2,
                         onValueChange = { pass2 = it },
-                        label = { Text(stringResource(R.string.confirm_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = stringResource(R.string.confirm_password_label),
+                        isError = mismatch,
+                        supportingText = if (mismatch) stringResource(R.string.password_mismatch) else null
                     )
                 }
             },
@@ -272,6 +316,7 @@ fun BackupRestoreScreen(
                 Button(
                     onClick = {
                         exportPassword = pass1
+                        viewModel.setPendingExportPassword(pass1)
                         showExportPasswordDialog = false
                         createBackupLauncher.launch("RentLedger_${DateUtil.todayIso()}.rledger")
                     },
@@ -295,13 +340,10 @@ fun BackupRestoreScreen(
                         stringResource(R.string.decrypt_restore_desc),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    OutlinedTextField(
+                    SecretOutlinedTextField(
                         value = restorePass,
                         onValueChange = { restorePass = it },
-                        label = { Text(stringResource(R.string.backup_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = stringResource(R.string.backup_password_label)
                     )
                 }
             },
