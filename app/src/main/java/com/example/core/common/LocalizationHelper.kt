@@ -17,6 +17,7 @@ import com.example.domain.model.ReminderType
 import com.example.domain.model.TenancyStatus
 import com.example.domain.model.UnitStatus
 import com.example.domain.model.UtilityType
+import com.example.domain.model.VoucherKind
 import java.util.Locale
 
 object LocalizationHelper {
@@ -261,6 +262,22 @@ object LocalizationHelper {
             "PARTIAL" -> "আংশিক"
             "PAID" -> "পরিশোধিত"
             "WAIVED" -> "মওকুফ"
+            else -> rawStatus
+        }
+    }
+
+    fun customerVoucherStatusLabel(rawStatus: String, kind: VoucherKind, isBengali: Boolean): String {
+        return when (rawStatus.uppercase()) {
+            "POSTED" -> when (kind) {
+                VoucherKind.PAYMENT_RECEIPT -> if (isBengali) "পরিশোধিত" else "Paid"
+                else -> if (isBengali) "নিশ্চিত" else "Confirmed"
+            }
+            "REVERSED", "REVERSAL" -> if (isBengali) "বাতিল" else "Cancelled"
+            "DRAFT" -> if (isBengali) "খসড়া" else "Draft"
+            "UNPAID" -> if (isBengali) "অপরিশোধিত" else "Unpaid"
+            "PARTIAL" -> if (isBengali) "আংশিক" else "Partial"
+            "PAID" -> if (isBengali) "পরিশোধিত" else "Paid"
+            "WAIVED" -> if (isBengali) "মওকুফ" else "Waived"
             else -> rawStatus
         }
     }

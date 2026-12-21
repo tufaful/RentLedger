@@ -72,7 +72,7 @@ class TransactionVoucherResolver(
         var docNumber = entry.entryNumber
         var amountPoisha = totalDebit
         var paymentMethod: String? = null
-        var refNumber: String? = entry.referenceNumber.ifBlank { null }
+        var refNumber: String? = null
         var notes: String? = null
 
         when (effectiveSourceType) {
@@ -87,16 +87,13 @@ class TransactionVoucherResolver(
                     docNumber = payment.receiptNumber
                     amountPoisha = payment.totalAmountPoisha
                     paymentMethod = payment.paymentMethodCode
-                    refNumber = payment.referenceNumber.ifBlank { docNumber }
+                    refNumber = payment.referenceNumber.trim().takeIf { it.isNotBlank() && it != docNumber }
                     notes = payment.notes.ifBlank { null }
                     tenantId = tenantId ?: payment.tenantId
                     if (!isReversal) {
                         statusLabel = payment.status
                     }
                     metaRows += VoucherDetailRow("Receipt No", "রসিদ নং", payment.receiptNumber)
-                    if (isReversal && originalEntry != null) {
-                        metaRows += VoucherDetailRow("Original Entry", "মূল এন্ট্রি", originalEntry.entryNumber)
-                    }
                     breakdownRows += VoucherDetailRow(
                         "Applied to Charges",
                         "বিলের বিপরীতে সমন্বয়",
@@ -128,6 +125,7 @@ class TransactionVoucherResolver(
             "EXPENSE" -> {
                 kind = VoucherKind.EXPENSE_VOUCHER
                 direction = if (isReversal) VoucherDirection.INFLOW else VoucherDirection.OUTFLOW
+                docNumber = "EXP-${entry.entryNumber.removePrefix("JE-")}"
                 titleEn = if (isReversal) "Expense Reversal Voucher" else "Expense Voucher"
                 titleBn = if (isReversal) "খরচ রিভার্সাল ভাউচার" else "খরচের ভাউচার"
 
@@ -167,6 +165,7 @@ class TransactionVoucherResolver(
 
             "DEPOSIT_RECEIVE", "DEPOSIT_REFUND", "DEPOSIT_APPLY", "DEPOSIT_DEDUCT" -> {
                 kind = VoucherKind.DEPOSIT_VOUCHER
+                docNumber = "DEP-${entry.entryNumber.removePrefix("JE-")}"
                 direction = when (effectiveSourceType) {
                     "DEPOSIT_RECEIVE" -> if (isReversal) VoucherDirection.OUTFLOW else VoucherDirection.INFLOW
                     "DEPOSIT_REFUND" -> if (isReversal) VoucherDirection.INFLOW else VoucherDirection.OUTFLOW
@@ -230,6 +229,7 @@ class TransactionVoucherResolver(
             "CHARGE" -> {
                 kind = VoucherKind.BILL_INVOICE
                 direction = VoucherDirection.NEUTRAL
+                docNumber = "BILL-${entry.entryNumber.removePrefix("JE-")}"
                 titleEn = if (isReversal) "Bill Reversal Voucher" else "Rent / Utility Bill"
                 titleBn = if (isReversal) "বিল রিভার্সাল ভাউচার" else "ভাড়া / ইউটিলিটি বিল"
 
@@ -293,6 +293,7 @@ class TransactionVoucherResolver(
             "CHARGE_ADJUSTMENT" -> {
                 kind = VoucherKind.ADJUSTMENT_VOUCHER
                 direction = VoucherDirection.NEUTRAL
+                docNumber = "ADJ-${entry.entryNumber.removePrefix("JE-")}"
                 titleEn = "Discount / Waiver Voucher"
                 titleBn = "ছাড় / মওকুফ ভাউচার"
 
@@ -329,6 +330,7 @@ class TransactionVoucherResolver(
             "ADVANCE_ADJUSTMENT" -> {
                 kind = VoucherKind.ADJUSTMENT_VOUCHER
                 direction = VoucherDirection.NEUTRAL
+                docNumber = "ADV-${entry.entryNumber.removePrefix("JE-")}"
                 titleEn = "Advance Credit Applied"
                 titleBn = "অগ্রিম সমন্বয় ভাউচার"
                 breakdownRows += VoucherDetailRow(
@@ -346,6 +348,15 @@ class TransactionVoucherResolver(
         val property = propertyId?.let { propertyUnitDao.getPropertyById(it) }
         val tenant = tenantId?.let { tenantDao.getTenantById(it) }
 
+        val cleanDescription = if (isReversal) {
+            entry.description
+                .replace(Regex("""\bof\s+JE-[A-Za-z0-9-]+:?\s*"""), ": ")
+                .trim()
+                .trimEnd(':')
+        } else {
+            entry.description
+        }
+
         TransactionVoucher(
             journalEntryId = entry.id,
             entryNumber = entry.entryNumber,
@@ -359,7 +370,7 @@ class TransactionVoucherResolver(
             isReversalEntry = isReversal,
             transactionDateIso = entry.transactionDateIso,
             amountPoisha = amountPoisha,
-            description = entry.description,
+            description = cleanDescription,
             ownerBusinessName = owner?.businessName?.ifBlank { null } ?: if (isBengali) "রেন্টলেজার" else "RentLedger",
             ownerName = owner?.name?.ifBlank { null } ?: if (isBengali) "বাড়িওয়ালা" else "Landlord",
             ownerPhone = owner?.phone ?: "",

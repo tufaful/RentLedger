@@ -175,7 +175,7 @@ fun TransactionVoucherModal(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${voucher.documentNumber} • ${voucher.entryNumber}",
+                            text = voucher.documentNumber,
                             style = MonoTextStyles.Small,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -397,6 +397,15 @@ fun TransactionVoucherModal(
                                 }
                             }
                         }
+                        Text(
+                            text = if (isBengali) {
+                                "শুধুমাত্র অভ্যন্তরীণ হিসাব (${voucher.entryNumber}) — শেয়ার/PDF রশিদে যুক্ত হবে না"
+                            } else {
+                                "Internal audit only (${voucher.entryNumber}) — excluded from customer receipts"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
