@@ -152,9 +152,12 @@ class UserActionsAuditJvmTest {
             propertiesVm.saveProperty(property.id, "Greenview Heights", "Road 11, Banani", "Residential", "Updated", null)
             assertEquals("Road 11, Banani", env.properties.value.single().address)
 
-            propertiesVm.saveUnit(null, property.id, "4A", "4", 1350, 3, 2, "invalid", UnitStatus.VACANT, "")
-            assertNotNull(propertiesVm.uiState.first { it.errorMessage != null }.errorMessage)
-            propertiesVm.clearError()
+            var invalidUnitResult: Pair<Boolean, String?>? = null
+            propertiesVm.saveUnit(null, property.id, "4A", "4", 1350, 3, 2, "invalid", UnitStatus.VACANT, "") { ok, err ->
+                invalidUnitResult = ok to err
+            }
+            assertEquals(false, invalidUnitResult?.first)
+            assertNotNull(invalidUnitResult?.second)
 
             propertiesVm.saveUnit(null, property.id, "4A", "4", 1350, 3, 2, "25000", UnitStatus.VACANT, "Corner unit")
             propertiesVm.saveUnit(null, property.id, "4B", "4", 1100, 2, 2, "18000", UnitStatus.VACANT, "Spare unit")
@@ -173,9 +176,12 @@ class UserActionsAuditJvmTest {
             assertEquals("Banani, Dhaka", env.tenants.value.single().address)
 
             // Invalid end date before start date must fail
-            propertiesVm.createTenancy(unit4A.id, tenant.id, "2026-01-01", "2025-12-01", "25000", "50000", 5, "AG-01", "")
-            assertNotNull(propertiesVm.uiState.first { it.errorMessage != null }.errorMessage)
-            propertiesVm.clearError()
+            var invalidTenancyResult: Pair<Boolean, String?>? = null
+            propertiesVm.createTenancy(unit4A.id, tenant.id, "2026-01-01", "2025-12-01", "25000", "50000", 5, "AG-01", "") { ok, err ->
+                invalidTenancyResult = ok to err
+            }
+            assertEquals(false, invalidTenancyResult?.first)
+            assertNotNull(invalidTenancyResult?.second)
 
             // Valid Bengali digits startDate normalized and accepted
             propertiesVm.createTenancy(unit4A.id, tenant.id, "২০২৬-০১-০১", null, "25000", "50000", 5, "AG-01", "1-year lease")
@@ -189,9 +195,12 @@ class UserActionsAuditJvmTest {
             propertiesVm.clearError()
 
             // Rent revision: reject invalid date, accept Bengali date
-            tenantsVm.addRentRevision(tenancy.id, "27000", "2026-02-31", "Bad date")
-            assertNotNull(tenantsVm.uiState.first { it.errorMessage != null }.errorMessage)
-            tenantsVm.clearMessages()
+            var invalidRevisionResult: Pair<Boolean, String?>? = null
+            tenantsVm.addRentRevision(tenancy.id, "27000", "2026-02-31", "Bad date") { ok, err ->
+                invalidRevisionResult = ok to err
+            }
+            assertEquals(false, invalidRevisionResult?.first)
+            assertNotNull(invalidRevisionResult?.second)
             tenantsVm.addRentRevision(tenancy.id, "27000", "২০২৬-০৭-০১", "Annual increment")
             assertEquals(2, env.rentTerms.value.count { it.tenancyId == tenancy.id })
 
@@ -206,9 +215,12 @@ class UserActionsAuditJvmTest {
             assertEquals(1, env.charges.value.size)
 
             // Manual charge: invalid date rejected, valid charge posted and emits voucher ID
-            billingVm.createManualCharge(tenancy.id, ChargeType.SERVICE_CHARGE, null, "Lift & Security", "1500", "2026-99-01")
-            assertNotNull(billingVm.uiState.first { it.errorMessage != null }.errorMessage)
-            billingVm.clearMessages()
+            var invalidChargeResult: Pair<Boolean, String?>? = null
+            billingVm.createManualCharge(tenancy.id, ChargeType.SERVICE_CHARGE, null, "Lift & Security", "1500", "2026-99-01") { ok, err ->
+                invalidChargeResult = ok to err
+            }
+            assertEquals(false, invalidChargeResult?.first)
+            assertNotNull(invalidChargeResult?.second)
 
             billingVm.createManualCharge(tenancy.id, ChargeType.SERVICE_CHARGE, null, "Lift & Security", "1500", "২০২৬-০১-০৫")
             assertEquals(2, env.charges.value.size)
