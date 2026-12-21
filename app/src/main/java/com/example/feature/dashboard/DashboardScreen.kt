@@ -1,8 +1,19 @@
 package com.example.feature.dashboard
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCard
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -35,6 +47,8 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -114,14 +129,23 @@ fun DashboardScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = AppSpacing.ScreenHorizontal,
-            vertical = AppSpacing.ScreenVertical
-        ),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
-    ) {
+    var fabExpanded by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = fabExpanded) {
+        fabExpanded = false
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = AppSpacing.ScreenHorizontal,
+                end = AppSpacing.ScreenHorizontal,
+                top = AppSpacing.ScreenVertical,
+                bottom = 84.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
+        ) {
         item {
             DashboardHeaderFilters(
                 state = state,
@@ -141,16 +165,6 @@ fun DashboardScreen(
                 bengaliNumerals = bengaliNumerals,
                 onIncomeClick = onNavigateToCollect,
                 onExpenseClick = onNavigateToExpenses
-            )
-        }
-
-        item {
-            QuickActionsStrip(
-                onCollectClick = onNavigateToCollect,
-                onExpenseClick = onNavigateToExpenses,
-                onBillingClick = onNavigateToBilling,
-                onDepositsClick = onNavigateToDeposits,
-                onReportsClick = onNavigateToReports
             )
         }
 
@@ -319,6 +333,54 @@ fun DashboardScreen(
                 }
             }
         }
+        }
+
+        // Translucent backdrop scrim when Speed-Dial FAB is expanded
+        AnimatedVisibility(
+            visible = fabExpanded,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.36f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { fabExpanded = false }
+                    )
+                    .testTag("dashboard_fab_scrim")
+            )
+        }
+
+        DashboardSpeedDialFab(
+            expanded = fabExpanded,
+            onToggle = { fabExpanded = !fabExpanded },
+            onCollectClick = {
+                fabExpanded = false
+                onNavigateToCollect()
+            },
+            onExpenseClick = {
+                fabExpanded = false
+                onNavigateToExpenses()
+            },
+            onBillingClick = {
+                fabExpanded = false
+                onNavigateToBilling()
+            },
+            onDepositsClick = {
+                fabExpanded = false
+                onNavigateToDeposits()
+            },
+            onReportsClick = {
+                fabExpanded = false
+                onNavigateToReports()
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 16.dp)
+        )
     }
 }
 
@@ -608,101 +670,148 @@ private fun HeroNoiCard(
 }
 
 @Composable
-private fun QuickActionsStrip(
+private fun DashboardSpeedDialFab(
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onCollectClick: () -> Unit,
     onExpenseClick: () -> Unit,
     onBillingClick: () -> Unit,
     onDepositsClick: () -> Unit,
-    onReportsClick: () -> Unit
+    onReportsClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    // Single compact row of all 5 primary actions
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.ItemGap)
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 45f else 0f,
+        animationSpec = spring(),
+        label = "fab_rotation"
+    )
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        QuickActionChipCard(
-            icon = Icons.Filled.AddCard,
-            label = stringResource(R.string.collect),
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            tag = "quick_action_collect",
-            onClick = onCollectClick,
-            modifier = Modifier.weight(1f)
-        )
-        QuickActionChipCard(
-            icon = Icons.Filled.RequestQuote,
-            label = stringResource(R.string.expense_short),
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            tag = "quick_action_expense",
-            onClick = onExpenseClick,
-            modifier = Modifier.weight(1f)
-        )
-        QuickActionChipCard(
-            icon = Icons.AutoMirrored.Filled.ReceiptLong,
-            label = stringResource(R.string.billing_compact),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            tag = "quick_action_billing",
-            onClick = onBillingClick,
-            modifier = Modifier.weight(1f)
-        )
-        QuickActionChipCard(
-            icon = Icons.Filled.VerifiedUser,
-            label = stringResource(R.string.deposits_short),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tag = "quick_action_deposits",
-            onClick = onDepositsClick,
-            modifier = Modifier.weight(1f)
-        )
-        QuickActionChipCard(
-            icon = Icons.Filled.Assessment,
-            label = stringResource(R.string.reports_short),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tag = "quick_action_reports",
-            onClick = onReportsClick,
-            modifier = Modifier.weight(1f)
-        )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn() + slideInVertically { it / 3 } + expandVertically(expandFrom = Alignment.Bottom),
+            exit = fadeOut() + slideOutVertically { it / 3 } + shrinkVertically(shrinkTowards = Alignment.Bottom)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SpeedDialMenuItem(
+                    icon = Icons.Filled.Assessment,
+                    label = stringResource(R.string.reports_short),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tag = "quick_action_reports",
+                    onClick = onReportsClick
+                )
+                SpeedDialMenuItem(
+                    icon = Icons.Filled.VerifiedUser,
+                    label = stringResource(R.string.deposits_short),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tag = "quick_action_deposits",
+                    onClick = onDepositsClick
+                )
+                SpeedDialMenuItem(
+                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                    label = stringResource(R.string.billing_compact),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tag = "quick_action_billing",
+                    onClick = onBillingClick
+                )
+                SpeedDialMenuItem(
+                    icon = Icons.Filled.RequestQuote,
+                    label = stringResource(R.string.expense_short),
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    tag = "quick_action_expense",
+                    onClick = onExpenseClick
+                )
+                SpeedDialMenuItem(
+                    icon = Icons.Filled.AddCard,
+                    label = stringResource(R.string.collect),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    tag = "quick_action_collect",
+                    onClick = onCollectClick
+                )
+            }
+        }
+
+        FloatingActionButton(
+            onClick = onToggle,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+            modifier = Modifier
+                .size(56.dp)
+                .testTag("dashboard_fab_toggle")
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = stringResource(if (expanded) R.string.close else R.string.quick_actions),
+                modifier = Modifier
+                    .size(26.dp)
+                    .rotate(rotation)
+            )
+        }
     }
 }
 
 @Composable
-private fun QuickActionChipCard(
+private fun SpeedDialMenuItem(
     icon: ImageVector,
     label: String,
     containerColor: Color,
     contentColor: Color,
     tag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = containerColor,
-        contentColor = contentColor,
-        modifier = modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .clickable(onClick = onClick)
             .heightIn(min = 48.dp)
+            .padding(start = 4.dp, end = 6.dp)
             .testTag(tag)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 3.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
+        }
+        Surface(
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            shadowElevation = 3.dp,
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

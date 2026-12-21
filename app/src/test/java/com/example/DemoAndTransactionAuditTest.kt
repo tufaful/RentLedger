@@ -122,7 +122,9 @@ class DemoAndTransactionAuditTest {
             }
         }
 
-        // Initial Demo cash-basis NOI is ৳ 51,300; tap Quick Action "Add Expense" right on Home
+        // Initial Demo cash-basis NOI is ৳ 51,300; open Dashboard Speed-Dial FAB and tap "Expense"
+        composeRule.waitUntilExactlyOneExists(hasTestTag("dashboard_fab_toggle"), 5_000)
+        composeRule.onNodeWithTag("dashboard_fab_toggle").performClick()
         composeRule.waitUntilExactlyOneExists(hasTestTag("quick_action_expense"), 5_000)
         composeRule.onNodeWithTag("quick_action_expense").performClick()
 

@@ -1,17 +1,17 @@
 # RentLedger — Architecture
 
 ## Clean Architecture + MVVM Layers
-Package root: `com.example` (with `applicationId = "com.aistudio.rentledger.tfklmn"`).
+Package root: `com.example` (with `applicationId = "com.tufaful.rentledger"`).
 
 1. **`core/`**:
-   - `core/common`: `Money` (`Long` poisha formatting & validation), `DateUtil` (ISO-8601 `YYYY-MM-DD` / `YYYY-MM` helpers), `Result` wrappers, `LocaleManager`.
-   - `core/designsystem`: `RentLedgerTheme`, `Color.kt`, `Type.kt`, `Shapes.kt`, `RentLedgerComponents.kt` (TopAppBar, KPI cards, MoneyText, StatusTag, EmptyState, ConfirmationDialog).
-   - `core/database`: `RentLedgerDatabase` (`rentledger.db`), 26 Room entities, DAOs, `Migrations.kt`, `DatabaseSeeder.kt` (chart of accounts, default payment methods, utility types, expense categories — zero fake business data).
-   - `core/datastore`: `SettingsDataStore` (language, theme, date/number format, PIN lock metadata, biometric toggle).
+   - `core/common`: `MoneyFormatter` (`Long` poisha formatting & validation), `DateUtil` (ISO-8601 `YYYY-MM-DD` / `YYYY-MM` helpers), `LocalizationHelper`, `Result` wrappers, `LocaleManager`.
+   - `core/designsystem`: `RentLedgerTheme`, `AppSpacing`, `LocalDatePattern`, `Color.kt`, `Type.kt`, `Shapes.kt`, `Components.kt` (TopAppBar, KPI cards, MoneyText, StatusTag, EmptyState, ConfirmationDialog), `SharedModals.kt`, `TransactionVoucherModal.kt`.
+   - `core/database`: `RentLedgerDatabase` (`rentledger.db`), 26 Room entities, DAOs, `Migrations.kt`, `DatabaseSeeder.kt`, `DemoDataSeeder.kt`.
+   - `core/datastore`: `SettingsDataStore` (language, theme, date/number format, PIN lock metadata, failed-attempt lockout state, biometric toggle).
    - `core/security`: `PinSecurityManager` (PBKDF2 + Keystore), `BiometricAuthHelper`.
    - `core/backup`: `BackupManager` (AES-256-GCM `.rledger` export/restore, SHA-256 checksum, pre-restore snapshot, rollback safety).
    - `core/notifications`: `ReminderScheduler`, `ReminderWorker`.
-   - `core/export`: `ReportExportEngine` (PDF, CSV, XLSX generators).
+   - `core/export`: `ReportExportEngine` (PDF, CSV, XLSX, receipt voucher PDF generators).
 
 2. **`domain/`** (Pure Kotlin — zero Android UI or Room dependencies):
    - `domain/model`: Business domain models, enums, `MoneyPoisha`, report models.
@@ -27,4 +27,4 @@ Package root: `com.example` (with `applicationId = "com.aistudio.rentledger.tfkl
    - `RentLedgerContainer` & `ViewModelFactory` providing constructor-injected repositories and use cases.
 
 5. **`feature/`**:
-   - `dashboard`, `properties`, `units`, `tenants`, `tenancies`, `rent`, `utilities`, `payments`, `deposits`, `ledger`, `expenses`, `reports`, `reminders`, `settings`, `security`.
+   - `dashboard`, `properties`, `tenants`, `tenancies`, `billing`, `payments`, `deposits`, `ledger`, `expenses`, `reports`, `reminders`, `backup`, `settings`, `security`, `more`.

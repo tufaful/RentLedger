@@ -84,6 +84,7 @@ class RentLedgerUiTest {
         composeRule.onNodeWithTag("save_tenant_button").performClick()
 
         composeRule.waitUntilExactlyOneExists(hasTestTag("tenants_list"), 5_000)
+        composeRule.waitUntilExactlyOneExists(hasText("Rafiq Ahmed"), 5_000)
         composeRule.onNodeWithTag("tenants_list").performScrollToNode(hasText("Rafiq Ahmed"))
         composeRule.onNodeWithText("Rafiq Ahmed").assertIsDisplayed()
     }

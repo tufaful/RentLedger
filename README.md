@@ -7,7 +7,7 @@
 
 **RentLedger** is a complete, 100% offline rental property management and accounting app for Android. Built for landlords, house owners, and property managers who want accurate accounts, instant rent receipts, and financial reports—**with complete privacy, no internet required, and no monthly subscription.**
 
-> 🌐 **বাংলায় পড়ুন:** [README_BN.md](README_BN.md)
+> 🌐 **বাংলায় পড়ুন:** [README_BN.md](README_BN.md) • 📘 **Step-by-Step User Guide:** [docs/USER_GUIDE.md](docs/USER_GUIDE.md) ([বাংলা নির্দেশিকা](docs/USER_GUIDE_BN.md))
 
 ---
 
@@ -38,7 +38,7 @@
 - Track both **fixed** and **meter-based** utility charges (electricity, gas, water, service charges, etc.).
 
 ### 💰 Payments, Advances & Security Deposits
-- Record full or partial payments and allocate them cleanly across multiple unpaid bills.
+- Pick any tenant via live inline search and record full or partial payments cleanly across multiple unpaid bills.
 - Automatically track **tenant advance balances** and apply them to future bills.
 - Manage **security deposits** separately as liabilities—record collections, deductions, and refunds accurately.
 
@@ -66,6 +66,7 @@ Generate professional reports anytime and export them as **PDF**, **CSV**, or **
 - Get local reminders for upcoming rent due dates and expiring leases—no cloud notification service needed.
 
 ### 🌐 Built for You
+- Clean, compact **Dashboard** with month/annual switcher, interactive 6-month chart, and a quick `+` Speed-Dial menu (`Collect`, `Expense`, `Bills`, `Deposits`, `Reports`).
 - Full **English** and **Bengali (`বাংলা`)** interface.
 - Optional **Bengali numerals (`০১২৩৪৫৬৭৮৯`)**.
 - **Light**, **Dark**, or **System** theme.
@@ -75,7 +76,7 @@ Generate professional reports anytime and export them as **PDF**, **CSV**, or **
 ## 🔒 Privacy & Security
 
 - **100% Offline & Private:** Your financial records live exclusively on your phone. RentLedger has **no sign-up, no cloud storage, no ads, and no tracking**.
-- **App Lock:** Protect your accounts with a **PIN** and **Fingerprint / Biometric unlock**.
+- **App Lock:** Protect your accounts with a **PIN** (with current-PIN verification and failed-attempt lockout timer) and **Fingerprint / Biometric unlock**.
 - **Encrypted Backups:** Export password-protected `.rledger` backup files (AES-256-GCM encryption). Before restoring any backup, RentLedger automatically creates a safety backup of your current data.
 - **Activity History:** Built-in audit log keeps track of important changes, security actions, and backups.
 
@@ -87,6 +88,8 @@ Generate professional reports anytime and export them as **PDF**, **CSV**, or **
 ---
 
 ## 🚀 Quick Start Guide
+
+> 📖 **Need a detailed walkthrough?** Read the full [**User Guide & Monthly Workflow**](docs/USER_GUIDE.md).
 
 1. **Launch RentLedger** — Explore the built-in **demo portfolio** to see how everything works, or go to **Settings** to start fresh with a clean ledger.
 2. **Add your property, units, and tenants** with their rent amounts and security deposits.
