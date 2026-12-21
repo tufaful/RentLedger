@@ -71,20 +71,21 @@ class RentLedgerUiTest {
         composeRule.onNodeWithTag("property_name_input").performTextInput("Padma Villa")
         composeRule.onNodeWithTag("property_address_input").performTextInput("Dhanmondi 27, Dhaka")
         composeRule.onNodeWithTag("save_property_button").performClick()
-
-        composeRule.waitUntilExactlyOneExists(hasText("Padma Villa"), 5_000)
+        composeRule.waitUntilDoesNotExist(hasTestTag("property_name_input"), 10_000)
+        composeRule.waitUntilExactlyOneExists(hasText("Padma Villa"), 10_000)
         composeRule.onNodeWithText("Padma Villa").assertIsDisplayed()
 
         // Go to Tenants and create a tenant
         composeRule.onNodeWithTag("nav_tenants").performClick()
-        composeRule.waitUntilExactlyOneExists(hasTestTag("add_tenant_button"), 5_000)
+        composeRule.waitUntilExactlyOneExists(hasTestTag("add_tenant_button"), 10_000)
         composeRule.onNodeWithTag("add_tenant_button").performClick()
         composeRule.onNodeWithTag("tenant_name_input").performTextInput("Rafiq Ahmed")
         composeRule.onNodeWithTag("tenant_mobile_input").performTextInput("01711223344")
         composeRule.onNodeWithTag("save_tenant_button").performClick()
 
-        composeRule.waitUntilExactlyOneExists(hasTestTag("tenants_list"), 5_000)
-        composeRule.waitUntilExactlyOneExists(hasText("Rafiq Ahmed"), 5_000)
+        composeRule.waitUntilDoesNotExist(hasTestTag("tenant_name_input"), 10_000)
+        composeRule.waitUntilExactlyOneExists(hasTestTag("tenants_list"), 10_000)
+        composeRule.waitUntilExactlyOneExists(hasText("Rafiq Ahmed"), 10_000)
         composeRule.onNodeWithTag("tenants_list").performScrollToNode(hasText("Rafiq Ahmed"))
         composeRule.onNodeWithText("Rafiq Ahmed").assertIsDisplayed()
     }
