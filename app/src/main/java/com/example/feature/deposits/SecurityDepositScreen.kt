@@ -68,6 +68,7 @@ import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.Charge
 import com.example.domain.model.DepositAccount
 import com.example.domain.model.TenancyStatus
@@ -132,6 +133,7 @@ fun SecurityDepositScreen(
     }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.security_deposits),

@@ -6,6 +6,7 @@ import com.example.core.common.LocalizationHelper
 import com.example.core.datastore.AppLanguage
 import com.example.core.datastore.SettingsDataStore
 import com.example.core.datastore.UserSettings
+import com.example.core.designsystem.AppTheme
 import com.example.core.designsystem.ThemeMode
 import com.example.core.security.PinSecurityManager
 import com.example.data.demo.DemoDataSeeder
@@ -89,6 +90,12 @@ class SettingsViewModel(
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsDataStore.setThemeMode(mode)
+        }
+    }
+
+    fun setAppTheme(theme: AppTheme) {
+        viewModelScope.launch {
+            settingsDataStore.setAppTheme(theme)
         }
     }
 

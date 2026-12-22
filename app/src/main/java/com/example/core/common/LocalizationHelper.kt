@@ -3,6 +3,7 @@ package com.example.core.common
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.core.designsystem.AppTheme
 import com.example.core.designsystem.ThemeMode
 import com.example.domain.model.Account
 import com.example.domain.model.AccountType
@@ -319,6 +320,13 @@ object LocalizationHelper {
         ThemeMode.SYSTEM -> stringResource(R.string.theme_system)
         ThemeMode.LIGHT -> stringResource(R.string.theme_light)
         ThemeMode.DARK -> stringResource(R.string.theme_dark)
+    }
+
+    @Composable
+    fun appThemeLabel(theme: AppTheme): String = when (theme) {
+        AppTheme.BURGUNDY -> stringResource(R.string.color_theme_burgundy)
+        AppTheme.EMERALD -> stringResource(R.string.color_theme_emerald)
+        AppTheme.CLASSIC_IOS -> stringResource(R.string.color_theme_classic_ios)
     }
 
     @Composable

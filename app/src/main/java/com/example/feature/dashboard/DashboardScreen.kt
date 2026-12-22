@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
@@ -68,7 +69,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -84,8 +87,12 @@ import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
 import com.example.core.designsystem.LocalDatePattern
+import com.example.core.designsystem.LocalLedgerStyle
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
+import com.example.core.designsystem.glossyBadgeSheen
+import com.example.core.designsystem.glossyButtonBackground
+import com.example.core.designsystem.glossyHeroBackground
 import com.example.domain.model.DashboardSummary
 import com.example.domain.model.MonthlyChartPoint
 import kotlin.math.max
@@ -544,14 +551,28 @@ private fun HeroNoiCard(
     onIncomeClick: () -> Unit,
     onExpenseClick: () -> Unit
 ) {
+    val style = LocalLedgerStyle.current
+    val heroTextColor = if (style.isClassicIos) style.heroContent else MaterialTheme.colorScheme.onPrimaryContainer
+    val tileContainerColor = if (style.isClassicIos) Color.Black.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+    val tileBorder = if (style.isClassicIos) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.22f)) else null
+    val heroTextShadow = if (style.isClassicIos) {
+        Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, -1.5f), blurRadius = 2.5f)
+    } else {
+        null
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        color = if (style.isClassicIos) style.heroBottom else MaterialTheme.colorScheme.primaryContainer,
+        contentColor = heroTextColor,
+        border = if (style.isClassicIos) BorderStroke(1.dp, style.heroBorder) else null,
+        shadowElevation = if (style.isClassicIos) 5.dp else 0.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .glossyHeroBackground()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -561,7 +582,8 @@ private fun HeroNoiCard(
             ) {
                 Text(
                     text = "${stringResource(R.string.net_operating_income)} • $periodLabel",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(shadow = heroTextShadow),
+                    color = heroTextColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -569,19 +591,23 @@ private fun HeroNoiCard(
                 Spacer(Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(99.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    color = if (style.isClassicIos) Color.Black.copy(alpha = 0.28f) else MaterialTheme.colorScheme.primary,
+                    contentColor = if (style.isClassicIos) Color.White else MaterialTheme.colorScheme.onPrimary,
+                    border = if (style.isClassicIos) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.35f)) else null
                 ) {
                     Text(
                         text = "BDT ৳",
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier
+                            .then(if (style.isClassicIos) Modifier.glossyBadgeSheen() else Modifier)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }
             Text(
                 text = MoneyFormatter.formatBdt(summary.netOperatingIncomePoisha, bengaliNumerals = bengaliNumerals),
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineLarge.copy(shadow = heroTextShadow),
+                color = heroTextColor,
                 modifier = Modifier.testTag("dashboard_noi_amount")
             )
             Row(
@@ -591,7 +617,8 @@ private fun HeroNoiCard(
                 Surface(
                     onClick = onIncomeClick,
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
+                    color = tileContainerColor,
+                    border = tileBorder,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("hero_income_tile")
@@ -608,7 +635,7 @@ private fun HeroNoiCard(
                             Text(
                                 text = stringResource(R.string.total_rent_collection),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = heroTextColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -616,20 +643,21 @@ private fun HeroNoiCard(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = stringResource(R.string.tap_to_collect_hint),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                tint = heroTextColor.copy(alpha = 0.85f),
                                 modifier = Modifier.size(14.dp)
                             )
                         }
                         MoneyText(
                             formatted = MoneyFormatter.formatBdt(summary.totalRentCollectionPoisha, bengaliNumerals = bengaliNumerals),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = heroTextColor
                         )
                     }
                 }
                 Surface(
                     onClick = onExpenseClick,
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
+                    color = tileContainerColor,
+                    border = tileBorder,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("hero_expense_tile")
@@ -646,7 +674,7 @@ private fun HeroNoiCard(
                             Text(
                                 text = stringResource(R.string.total_expenses),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = heroTextColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -654,13 +682,13 @@ private fun HeroNoiCard(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = stringResource(R.string.tap_to_add_expense_hint),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                tint = heroTextColor.copy(alpha = 0.85f),
                                 modifier = Modifier.size(14.dp)
                             )
                         }
                         MoneyText(
                             formatted = MoneyFormatter.formatBdt(summary.totalExpensesPoisha, bengaliNumerals = bengaliNumerals),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = heroTextColor
                         )
                     }
                 }
@@ -743,23 +771,38 @@ private fun DashboardSpeedDialFab(
             }
         }
 
+        val fabStyle = LocalLedgerStyle.current
         FloatingActionButton(
             onClick = onToggle,
             shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+            containerColor = if (fabStyle.isClassicIos) fabStyle.buttonGlossBottom else MaterialTheme.colorScheme.primary,
+            contentColor = if (fabStyle.isClassicIos) Color.White else MaterialTheme.colorScheme.onPrimary,
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = if (fabStyle.isClassicIos) 8.dp else 6.dp),
             modifier = Modifier
                 .size(56.dp)
+                .then(
+                    if (fabStyle.isClassicIos) {
+                        Modifier.border(1.25.dp, fabStyle.buttonBorder, CircleShape)
+                    } else {
+                        Modifier
+                    }
+                )
                 .testTag("dashboard_fab_toggle")
         ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = stringResource(if (expanded) R.string.close else R.string.quick_actions),
+            Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .rotate(rotation)
-            )
+                    .fillMaxSize()
+                    .then(if (fabStyle.isClassicIos) Modifier.glossyButtonBackground() else Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(if (expanded) R.string.close else R.string.quick_actions),
+                    modifier = Modifier
+                        .size(26.dp)
+                        .rotate(rotation)
+                )
+            }
         }
     }
 }

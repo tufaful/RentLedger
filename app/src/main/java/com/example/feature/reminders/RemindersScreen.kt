@@ -58,6 +58,7 @@ import com.example.core.designsystem.LoadingStateView
 import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.ReminderType
 
 @Composable
@@ -102,6 +103,7 @@ fun RemindersScreen(
     }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.reminders_title),

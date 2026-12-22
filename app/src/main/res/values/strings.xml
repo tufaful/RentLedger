@@ -100,7 +100,7 @@
     <string name="reset_demo_data">Reset Demo Data</string>
     <string name="clear_all_data">Clear All Data</string>
     <string name="about_license">About RentLedger &amp; Apache 2.0 License</string>
-    <string name="about_subtitle">Version 1.0.0 • tufaful/RentLedger • Currency: BDT (৳)</string>
+    <string name="about_subtitle">Version 1.0.0 • By Tufaful Ambia • BDT (৳)</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="full_name_required">Full Name*</string>
@@ -116,7 +116,18 @@
     <string name="clear_business_confirm_title">Clear All Business Data?</string>
     <string name="clear_business_confirm_msg">This permanently deletes all properties, units, tenants, charges, payments, deposits, expenses, and journal entries on this device so you can start with a blank ledger. Consider exporting a .rledger backup first.</string>
     <string name="clear_all">Clear All</string>
-    <string name="about_body">RentLedger is an open-source, 100% offline-first rental management and double-entry accounting application licensed under Apache License 2.0 (tufaful/RentLedger).\n\nAll financial records use integer poisha arithmetic (1 BDT = 100 poisha) with balanced Debit == Credit journal entries.</string>
+    <string name="about_body" formatted="false">RentLedger is an open-source, 100% offline-first rental management and double-entry accounting application licensed under Apache License 2.0.\n\nAll financial records use integer poisha arithmetic (1 BDT = 100 poisha) with balanced Debit == Credit journal entries.</string>
+    <string name="about_version_badge">Version 1.0.0</string>
+    <string name="developer_credit_title">Developer Credit</string>
+    <string name="developer_name_label">Developed by</string>
+    <string name="developer_name">Tufaful Ambia</string>
+    <string name="developer_github_label">GitHub Repository</string>
+    <string name="developer_github_display">github.com/tufaful/RentLedger</string>
+    <string name="developer_github_url" translatable="false">https://github.com/tufaful/RentLedger</string>
+    <string name="developer_email_label">Contact Email</string>
+    <string name="developer_email" translatable="false">ambia.inbox@gmail.com</string>
+    <string name="open_link_error">No app available to open this link.</string>
+    <string name="open_email_error">No email app available on this device.</string>
 
     <!-- Properties & Tenants UI Strings -->
     <string name="add">Add</string>
@@ -509,6 +520,10 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="color_theme_label">Color Theme</string>
+    <string name="color_theme_burgundy">Editorial Burgundy</string>
+    <string name="color_theme_emerald">Emerald Ledger</string>
+    <string name="color_theme_classic_ios">Classic iOS</string>
     <string name="prop_type_residential">Residential</string>
     <string name="prop_type_commercial">Commercial</string>
     <string name="prop_type_mixed">Mixed</string>

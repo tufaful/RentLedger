@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 enum class ReportType(val title: String, val titleBn: String) {
+    GENERAL_LEDGER("General Ledger", "সাধারণ খতিয়ান"),
     MONTHLY_RENT("Monthly Rent Report", "মাসিক ভাড়া রিপোর্ট"),
     ANNUAL_RENT("Annual Rent Report", "বার্ষিক ভাড়া রিপোর্ট"),
     PROPERTY_WISE("Property-wise Report", "প্রপার্টি-ভিত্তিক রিপোর্ট"),
@@ -60,7 +61,6 @@ enum class ReportType(val title: String, val titleBn: String) {
     UTILITY("Utility Report", "ইউটিলিটি রিপোর্ট"),
     EXPENSE("Expense Report", "খরচের রিপোর্ট"),
     CASH_BOOK("Cash Book", "ক্যাশ বুক"),
-    GENERAL_LEDGER("General Ledger", "সাধারণ খতিয়ান"),
     TRIAL_BALANCE("Trial Balance", "রেওয়ামিল (ট্রায়াল ব্যালেন্স)"),
     INCOME_EXPENSE("Income & Expense Statement", "আয় ও ব্যয় বিবরণী");
 
@@ -69,7 +69,7 @@ enum class ReportType(val title: String, val titleBn: String) {
 
 data class ReportsUiState(
     val isLoading: Boolean = true,
-    val selectedReport: ReportType = ReportType.MONTHLY_RENT,
+    val selectedReport: ReportType = ReportType.GENERAL_LEDGER,
     val selectedMonth: String = DateUtil.currentYearMonth(),
     val selectedPropertyId: String? = null,
     val properties: List<Property> = emptyList(),
@@ -93,7 +93,7 @@ class ReportsViewModel(
     private val settingsDataStore: SettingsDataStore? = null
 ) : ViewModel() {
 
-    private val selectedReport = MutableStateFlow(ReportType.MONTHLY_RENT)
+    private val selectedReport = MutableStateFlow(ReportType.GENERAL_LEDGER)
     private val selectedMonth = MutableStateFlow(DateUtil.currentYearMonth())
     private val selectedPropertyId = MutableStateFlow<String?>(null)
     private val lastExportedFile = MutableStateFlow<Pair<File, ExportFormat>?>(null)

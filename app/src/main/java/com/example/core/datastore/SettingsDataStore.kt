@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.designsystem.AppTheme
 import com.example.core.designsystem.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,6 +24,7 @@ enum class AppLanguage(val tag: String, val displayName: String) {
 data class UserSettings(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val appTheme: AppTheme = AppTheme.BURGUNDY,
     val bengaliNumerals: Boolean = false,
     val datePattern: String = "dd MMM yyyy",
     val pinEnabled: Boolean = false,
@@ -40,6 +42,7 @@ class SettingsDataStore(private val context: Context) {
     private object Keys {
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_THEME = stringPreferencesKey("app_theme")
         val BENGALI_NUMERALS = booleanPreferencesKey("bengali_numerals")
         val DATE_PATTERN = stringPreferencesKey("date_pattern")
         val PIN_ENABLED = booleanPreferencesKey("pin_enabled")
@@ -58,6 +61,8 @@ class SettingsDataStore(private val context: Context) {
                 ?: AppLanguage.ENGLISH,
             themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
                 ?: ThemeMode.LIGHT,
+            appTheme = AppTheme.entries.firstOrNull { it.name == prefs[Keys.APP_THEME] }
+                ?: AppTheme.BURGUNDY,
             bengaliNumerals = prefs[Keys.BENGALI_NUMERALS] ?: false,
             datePattern = prefs[Keys.DATE_PATTERN] ?: "dd MMM yyyy",
             pinEnabled = prefs[Keys.PIN_ENABLED] ?: false,
@@ -77,6 +82,10 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setAppTheme(theme: AppTheme) {
+        context.settingsDataStore.edit { it[Keys.APP_THEME] = theme.name }
     }
 
     suspend fun setBengaliNumerals(enabled: Boolean) {

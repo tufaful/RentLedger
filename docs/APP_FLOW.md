@@ -24,7 +24,7 @@
   - `Monthly Rent & Utility Billing` -> meter reading entry & idempotent batch generation
   - `Security Deposit Liability` -> receive, deduct, apply to due, refund
   - `Property Expenses` -> draft/post/reverse expenses with receipt attachments
-  - `Financial Reports` -> 15 report views + PDF/CSV/XLSX export
+  - `Financial Reports` -> 15 report views (**General Ledger** first & default) + PDF/CSV/XLSX export
   - `Reminders & Due Alerts` -> local WorkManager reminders & upcoming expirations
   - `Encrypted Backup (.rledger)` -> SAF export/restore with unrecoverable-password warning, password & checksum verification
-  - `Settings` -> Owner Profile, PIN & Biometric Lock (requires current PIN verification before changing/disabling), Language (EN/BN), Theme (Light/Dark/System), Date/Numeral formatting, Demo reset/clear, About & Licenses.
+  - `Settings` -> Owner Profile, PIN & Biometric Lock (requires current PIN verification before changing/disabling), Language (EN/BN), 3 Color Themes (**Editorial Burgundy**, **Emerald Ledger**, **Classic iOS**), Theme Mode (Light/Dark/System), Date/Numeral formatting, Demo reset/clear, About card & dialog with **Tufaful Ambia** developer credit, clickable GitHub repository link, and contact email.

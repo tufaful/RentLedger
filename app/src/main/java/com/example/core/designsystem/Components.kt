@@ -2,15 +2,18 @@ package com.example.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,7 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -57,25 +64,39 @@ fun LedgerCard(
     contentPadding: PaddingValues = PaddingValues(AppSpacing.CardPadding),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val style = LocalLedgerStyle.current
+    val shape = MaterialTheme.shapes.medium
+    val isDefaultContainer = containerColor == MaterialTheme.colorScheme.surfaceContainerLowest
+    val border = if (style.isClassicIos) {
+        BorderStroke(0.75.dp, style.cardBorder)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    val elevation = if (style.isClassicIos) style.cardElevation else 0.dp
+    val surfaceColor = if (style.isClassicIos && isDefaultContainer) style.cardBottom else containerColor
+    val innerModifier = Modifier
+        .glossyCardBackground(fallbackColor = containerColor, useOverride = !isDefaultContainer)
+        .padding(contentPadding)
     if (onClick != null) {
         Surface(
             onClick = onClick,
             modifier = modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = containerColor,
-            border = border
+            shape = shape,
+            color = surfaceColor,
+            border = border,
+            shadowElevation = elevation
         ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
+            Column(modifier = innerModifier, content = content)
         }
     } else {
         Surface(
             modifier = modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = containerColor,
-            border = border
+            shape = shape,
+            color = surfaceColor,
+            border = border,
+            shadowElevation = elevation
         ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
+            Column(modifier = innerModifier, content = content)
         }
     }
 }
@@ -87,10 +108,13 @@ fun StatusTag(
     contentColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalLedgerStyle.current
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraSmall,
-        color = containerColor
+        color = containerColor,
+        border = if (style.isClassicIos) BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.20f)) else null,
+        shadowElevation = if (style.isClassicIos) 2.dp else 0.dp
     ) {
         Text(
             text = text,
@@ -98,7 +122,9 @@ fun StatusTag(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            modifier = Modifier
+                .then(if (style.isClassicIos) Modifier.glossyBadgeSheen() else Modifier)
+                .padding(horizontal = 7.dp, vertical = 2.5.dp)
         )
     }
 }
@@ -129,10 +155,17 @@ fun RentLedgerShellTopBar(
     onExpenseClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    val style = LocalLedgerStyle.current
+    val contentTint = if (style.isClassicIos) style.topBarContent else MaterialTheme.colorScheme.onSurface
+    val lockTint = if (style.isClassicIos) Color(0xFFB7F0BE) else MaterialTheme.colorScheme.tertiary
+    val expenseTint = if (style.isClassicIos) Color(0xFFFFD1CE) else MaterialTheme.colorScheme.error
+    val dividerColor = if (style.isClassicIos) style.topBarDivider else MaterialTheme.colorScheme.outlineVariant
+
+    Column(modifier = modifier.fillMaxWidth().glossyTopBarBackground()) {
         TopAppBar(
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent
             ),
             title = {
                 Row(
@@ -142,14 +175,34 @@ fun RentLedgerShellTopBar(
                     Box(
                         modifier = Modifier
                             .size(28.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .clip(RoundedCornerShape(if (style.isClassicIos) 8.dp else 7.dp))
+                            .background(
+                                if (style.isClassicIos) {
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.White.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.22f))
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        )
+                                    )
+                                }
+                            )
+                            .then(
+                                if (style.isClassicIos) {
+                                    Modifier.border(0.75.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AccountBalanceWallet,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = if (style.isClassicIos) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -160,15 +213,25 @@ fun RentLedgerShellTopBar(
                     ) {
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = if (style.isClassicIos) {
+                                MaterialTheme.typography.titleMedium.copy(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.55f),
+                                        offset = Offset(0f, -1.5f),
+                                        blurRadius = 2f
+                                    )
+                                )
+                            } else {
+                                MaterialTheme.typography.titleMedium
+                            },
+                            color = contentTint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Icon(
                             imageVector = Icons.Filled.Lock,
                             contentDescription = stringResource(R.string.offline_encrypted),
-                            tint = MaterialTheme.colorScheme.tertiary,
+                            tint = lockTint,
                             modifier = Modifier.size(13.dp)
                         )
                     }
@@ -183,7 +246,7 @@ fun RentLedgerShellTopBar(
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
                             contentDescription = stringResource(R.string.due_reminders),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = contentTint,
                             modifier = Modifier.size(22.dp)
                         )
                         if (hasUnreadReminders) {
@@ -204,38 +267,81 @@ fun RentLedgerShellTopBar(
                     Icon(
                         imageVector = Icons.Filled.RequestQuote,
                         contentDescription = stringResource(R.string.add_expense),
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = expenseTint,
                         modifier = Modifier.size(22.dp)
                     )
                 }
-                Button(
-                    onClick = onCollectClick,
-                    shape = MaterialTheme.shapes.small,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .testTag("top_collect_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(2.dp))
-                    Text(
-                        text = stringResource(R.string.collect),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                if (style.isClassicIos) {
+                    val btnShape = MaterialTheme.shapes.small
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .heightIn(min = 48.dp)
+                            .clip(btnShape)
+                            .clickable(onClick = onCollectClick)
+                            .testTag("top_collect_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(btnShape)
+                                .glossyButtonBackground()
+                                .border(0.75.dp, style.buttonBorder, btnShape)
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = stringResource(R.string.collect),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.5f),
+                                        offset = Offset(0f, -1f),
+                                        blurRadius = 1.5f
+                                    )
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = onCollectClick,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .testTag("top_collect_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = stringResource(R.string.collect),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(thickness = style.dividerThickness, color = dividerColor)
     }
 }
 
@@ -247,10 +353,16 @@ fun TaskFlowTopBar(
     onBack: () -> Unit,
     trailingBadge: (@Composable () -> Unit)? = null
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val style = LocalLedgerStyle.current
+    val contentTint = if (style.isClassicIos) style.topBarContent else MaterialTheme.colorScheme.onSurface
+    val subContentTint = if (style.isClassicIos) style.topBarSubContent else MaterialTheme.colorScheme.onSurfaceVariant
+    val dividerColor = if (style.isClassicIos) style.topBarDivider else MaterialTheme.colorScheme.outlineVariant
+
+    Column(modifier = Modifier.fillMaxWidth().glossyTopBarBackground()) {
         TopAppBar(
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent
             ),
             navigationIcon = {
                 IconButton(
@@ -260,7 +372,7 @@ fun TaskFlowTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back),
-                        tint = MaterialTheme.colorScheme.onSurface
+                        tint = contentTint
                     )
                 }
             },
@@ -268,16 +380,36 @@ fun TaskFlowTopBar(
                 Column {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = if (style.isClassicIos) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.55f),
+                                    offset = Offset(0f, -1.5f),
+                                    blurRadius = 2f
+                                )
+                            )
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                        color = contentTint,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = if (style.isClassicIos) {
+                                MaterialTheme.typography.bodySmall.copy(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.4f),
+                                        offset = Offset(0f, -1f),
+                                        blurRadius = 1.5f
+                                    )
+                                )
+                            } else {
+                                MaterialTheme.typography.bodySmall
+                            },
+                            color = subContentTint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -292,7 +424,7 @@ fun TaskFlowTopBar(
                 }
             }
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(thickness = style.dividerThickness, color = dividerColor)
     }
 }
 
@@ -305,6 +437,7 @@ fun EmptyStateView(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalLedgerStyle.current
     LedgerCard(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -317,7 +450,8 @@ fun EmptyStateView(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .then(if (style.isClassicIos) Modifier.glossyBadgeSheen() else Modifier),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

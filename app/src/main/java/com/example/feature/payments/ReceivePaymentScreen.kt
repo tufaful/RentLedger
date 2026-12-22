@@ -65,6 +65,7 @@ import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.ChargeStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -163,6 +164,7 @@ fun ReceivePaymentScreen(
     val manualOverAllocated = manualAllocationMode && explicitAllocMap != null && explicitAllocMap.values.sum() > parsedPoisha
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.receive_payment_title),

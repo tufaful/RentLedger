@@ -100,7 +100,7 @@
     <string name="reset_demo_data">ডেমো ডাটা লোড করুন</string>
     <string name="clear_all_data">সব ডাটা মুছুন</string>
     <string name="about_license">রেন্টলেজার ও অ্যাপাচি ২.০ লাইসেন্স</string>
-    <string name="about_subtitle">সংস্করণ ১.০.০ • tufaful/RentLedger • মুদ্রা: বিডিটি (৳)</string>
+    <string name="about_subtitle">সংস্করণ ১.০.০ • নির্মাতা: Tufaful Ambia • বিডিটি (৳)</string>
     <string name="save">সংরক্ষণ</string>
     <string name="cancel">বাতিল</string>
     <string name="full_name_required">পূর্ণ নাম*</string>
@@ -116,7 +116,16 @@
     <string name="clear_business_confirm_title">সব ব্যবসায়িক ডাটা মুছে ফেলবেন?</string>
     <string name="clear_business_confirm_msg">এটি এই ডিভাইসের সব প্রপার্টি, ভাড়াটিয়া ও লেনদেন স্থায়ীভাবে মুছে ফেলবে। নিরাপদ রাখতে আগে ব্যাকআপ করে নিতে পারেন।</string>
     <string name="clear_all">সব মুছুন</string>
-    <string name="about_body">রেন্টলেজার একটি ওপেন সোর্স, ১০০% অফলাইন রেন্টাল ম্যানেজমেন্ট এবং ডাবল-এন্ট্রি অ্যাকাউন্টিং অ্যাপ্লিকেশন (Apache License 2.0)।\n\nসকল আর্থিক হিসাব পয়সা নিখুঁত (১ টাকা = ১০০ পয়সা) এবং ডেবিট == ক্রেডিট নিশ্চিত করে।</string>
+    <string name="about_body" formatted="false">রেন্টলেজার একটি ওপেন সোর্স, ১০০% অফলাইন রেন্টাল ম্যানেজমেন্ট এবং ডাবল-এন্ট্রি অ্যাকাউন্টিং অ্যাপ্লিকেশন (Apache License 2.0)।\n\nসকল আর্থিক হিসাব পয়সা নিখুঁত (১ টাকা = ১০০ পয়সা) এবং ডেবিট == ক্রেডিট নিশ্চিত করে।</string>
+    <string name="about_version_badge">সংস্করণ ১.০.০</string>
+    <string name="developer_credit_title">নির্মাতার পরিচিতি</string>
+    <string name="developer_name_label">নির্মাতা</string>
+    <string name="developer_name">Tufaful Ambia</string>
+    <string name="developer_github_label">গিটহাব রিপোজিটরি</string>
+    <string name="developer_github_display">github.com/tufaful/RentLedger</string>
+    <string name="developer_email_label">যোগাযোগের ইমেইল</string>
+    <string name="open_link_error">এই লিংকটি খোলার মতো কোনো অ্যাপ পাওয়া যায়নি।</string>
+    <string name="open_email_error">এই ডিভাইসে কোনো ইমেইল অ্যাপ পাওয়া যায়নি।</string>
 
     <!-- Properties & Tenants UI Strings (Bengali) -->
     <string name="add">যোগ করুন</string>
@@ -509,6 +518,10 @@
     <string name="theme_system">সিস্টেম</string>
     <string name="theme_light">লাইট</string>
     <string name="theme_dark">ডার্ক</string>
+    <string name="color_theme_label">কালার থিম</string>
+    <string name="color_theme_burgundy">বার্গান্ডি</string>
+    <string name="color_theme_emerald">এমেরাল্ড সবুজ</string>
+    <string name="color_theme_classic_ios">ক্লাসিক iOS</string>
     <string name="prop_type_residential">আবাসিক</string>
     <string name="prop_type_commercial">বাণিজ্যিক</string>
     <string name="prop_type_mixed">মিশ্র</string>

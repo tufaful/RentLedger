@@ -55,12 +55,12 @@
 
 ### 📈 15 Ready-to-Share Financial Reports
 Generate professional reports anytime and export them as **PDF**, **CSV**, or **Excel (XLSX)**:
+- **General Ledger (default first view)**, Cash Book, Trial Balance & Income/Expense Statement
 - Monthly & Annual Rent Statements
 - Property-wise, Unit-wise & Tenant-wise Statements
 - Collection & Outstanding Receivables
 - Advance Balances & Security Deposit Liability
 - Utility & Expense Reports
-- Cash Book, General Ledger, Trial Balance & Income/Expense Statement
 
 ### 🔔 Offline Reminders
 - Get local reminders for upcoming rent due dates and expiring leases—no cloud notification service needed.
@@ -69,7 +69,7 @@ Generate professional reports anytime and export them as **PDF**, **CSV**, or **
 - Clean, compact **Dashboard** with month/annual switcher, interactive 6-month chart, and a quick `+` Speed-Dial menu (`Collect`, `Expense`, `Bills`, `Deposits`, `Reports`).
 - Full **English** and **Bengali (`বাংলা`)** interface.
 - Optional **Bengali numerals (`০১২৩৪৫৬৭৮৯`)**.
-- **Light**, **Dark**, or **System** theme.
+- **3 Color Themes** — **Editorial Burgundy**, **Emerald Ledger**, and glossy **Classic iOS** — each with **Light**, **Dark**, and **System** modes.
 
 ---
 
@@ -119,6 +119,7 @@ Yes, RentLedger is open-source and free under the Apache License 2.0.
 
 Found a bug or have a feature suggestion?  
 - Report an issue: [GitHub Issues](https://github.com/tufaful/RentLedger/issues)
+- Contact developer: [ambia.inbox@gmail.com](mailto:ambia.inbox@gmail.com)
 - Review release history: [Changelog](CHANGELOG.md)
 - Security & privacy policy: [SECURITY.md](SECURITY.md)
 
@@ -128,4 +129,4 @@ Found a bug or have a feature suggestion?
 
 Licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
 
-Developed with ❤️ by **Tufaful Ambia**.
+Developed with ❤️ by **Tufaful Ambia** ([GitHub](https://github.com/tufaful/RentLedger)).

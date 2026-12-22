@@ -856,8 +856,16 @@ class ReportExportEngine(private val context: Context) {
     }
 
     private fun csvEscape(value: String): String {
-        val needsQuotes = value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')
-        val escaped = value.replace("\"", "\"\"")
+        val trimmed = value.trimStart()
+        val isSafeNumber = trimmed.isNotEmpty() && Regex("""^-?\d+(\.\d+)?$""").matches(trimmed)
+        val firstChar = value.firstOrNull()
+        val neutralized = if (!isSafeNumber && firstChar != null && firstChar in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+            "'$value"
+        } else {
+            value
+        }
+        val needsQuotes = neutralized.contains(',') || neutralized.contains('"') || neutralized.contains('\n') || neutralized.contains('\r')
+        val escaped = neutralized.replace("\"", "\"\"")
         return if (needsQuotes) "\"$escaped\"" else escaped
     }
 

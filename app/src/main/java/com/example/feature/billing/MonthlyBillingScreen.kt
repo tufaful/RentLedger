@@ -76,6 +76,7 @@ import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.Charge
 import com.example.domain.model.ChargeStatus
 import com.example.domain.model.ChargeType
@@ -135,6 +136,7 @@ fun MonthlyBillingScreen(
     )
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.monthly_rent_utility_billing),

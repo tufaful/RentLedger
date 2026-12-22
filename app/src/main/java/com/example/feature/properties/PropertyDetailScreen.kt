@@ -75,6 +75,7 @@ import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.Tenant
 import com.example.domain.model.UnitItem
 import com.example.domain.model.UnitStatus
@@ -107,6 +108,7 @@ fun PropertyDetailScreen(
     var assignUnit by remember { mutableStateOf<UnitItem?>(null) }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = property?.name ?: stringResource(R.string.property_fallback),

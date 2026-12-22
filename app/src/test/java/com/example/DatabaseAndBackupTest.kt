@@ -212,7 +212,7 @@ class DatabaseAndBackupTest {
             title = "Monthly Rent Report",
             subtitle = "March 2026",
             headers = listOf("Property", "Unit", "Tenant", "Amount"),
-            rows = listOf(listOf("Shapla Villa", "3A", "Karim", "৳ 20,000")),
+            rows = listOf(listOf("Shapla Villa", "3A", "=SUM(A1:A2)", "৳ 20,000")),
             footerSummary = listOf("Total" to "৳ 20,000")
         )
 
@@ -223,6 +223,7 @@ class DatabaseAndBackupTest {
         val csvText = csv.readText(Charsets.UTF_8)
         assertTrue(csvText.contains("Shapla Villa"))
         assertTrue(csvText.contains("৳ 20,000"))
+        assertTrue(csvText.contains("'=SUM(A1:A2)"))
 
         val xlsx = engine.export(report, ExportFormat.XLSX, "rent_test")
         val entries = mutableSetOf<String>()

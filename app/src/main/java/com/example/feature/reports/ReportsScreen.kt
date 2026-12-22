@@ -57,6 +57,7 @@ import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.core.export.ExportFormat
 
 @Composable
@@ -83,6 +84,7 @@ fun ReportsScreen(
     }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.financial_reports_title),

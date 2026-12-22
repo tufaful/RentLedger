@@ -150,7 +150,7 @@ class BackupManager(
     ): BackupHistoryItem = withContext(Dispatchers.IO) {
         if (password.isBlank()) throw BackupException("Password is required to decrypt backup")
 
-        val rawBytes = inputStream.readBytes()
+        val rawBytes = readBytesBounded(inputStream, MAX_BACKUP_FILE_BYTES)
         val magicBytes = MAGIC_HEADER.toByteArray(Charsets.US_ASCII)
         if (rawBytes.size <= magicBytes.size ||
             !rawBytes.copyOfRange(0, magicBytes.size).contentEquals(magicBytes)
@@ -203,9 +203,15 @@ class BackupManager(
         try {
             var stagedDb: File? = null
             var manifestFound = false
+            var entryCount = 0
+            var totalExtractedBytes = 0L
             ZipInputStream(ByteArrayInputStream(plainZip)).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) {
+                        throw BackupException("Backup archive contains too many entries")
+                    }
                     if (!entry.isDirectory) {
                         val outFile = File(stagingDir, entry.name)
                         val canonicalStage = stagingDir.canonicalPath + File.separator
@@ -213,7 +219,18 @@ class BackupManager(
                             throw BackupException("Unsafe path in backup archive: ${entry.name}")
                         }
                         outFile.parentFile?.mkdirs()
-                        outFile.outputStream().use { zis.copyTo(it) }
+                        outFile.outputStream().use { out ->
+                            val buffer = ByteArray(8 * 1024)
+                            while (true) {
+                                val read = zis.read(buffer)
+                                if (read <= 0) break
+                                totalExtractedBytes += read
+                                if (totalExtractedBytes > MAX_EXTRACTED_BYTES) {
+                                    throw BackupException("Backup archive exceeds safe extraction size limit")
+                                }
+                                out.write(buffer, 0, read)
+                            }
+                        }
                         if (entry.name == "rentledger.db") stagedDb = outFile
                         if (entry.name == "manifest.json") manifestFound = true
                     }
@@ -319,6 +336,22 @@ class BackupManager(
         }
     }
 
+    private fun readBytesBounded(inputStream: InputStream, maxBytes: Long): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0L
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) {
+                throw BackupException("Backup file exceeds maximum supported size")
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
+    }
+
     private fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return digest.joinToString("") { "%02x".format(it) }
@@ -329,5 +362,8 @@ class BackupManager(
         const val CURRENT_FORMAT_VERSION = 1
         const val CURRENT_SCHEMA_VERSION = 1
         private const val KDF_ITERATIONS = 120_000
+        private const val MAX_BACKUP_FILE_BYTES = 128L * 1024L * 1024L
+        private const val MAX_EXTRACTED_BYTES = 256L * 1024L * 1024L
+        private const val MAX_ZIP_ENTRIES = 2_000
     }
 }

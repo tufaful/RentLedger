@@ -58,6 +58,7 @@ import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.SecretOutlinedTextField
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 
 @Composable
 fun BackupRestoreScreen(
@@ -92,6 +93,7 @@ fun BackupRestoreScreen(
     }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.backup_screen_title),

@@ -79,6 +79,7 @@ import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.ChargeStatus
 import com.example.domain.model.JournalEntryWithLines
 import com.example.domain.model.Property
@@ -133,6 +134,7 @@ fun TenantDetailScreen(
     var reverseAdvanceTarget by remember { mutableStateOf<JournalEntryWithLines?>(null) }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = tenant?.fullName ?: stringResource(R.string.tenant_statement_title),

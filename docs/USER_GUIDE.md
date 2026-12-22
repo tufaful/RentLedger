@@ -46,7 +46,7 @@ When you first open RentLedger, it loads a **realistic demo portfolio** so you c
 2. Tap **Owner / Landlord Profile → Setup / Edit** and enter your name, estate/business name, phone, and office address.
    *(These details automatically appear on every PDF receipt and financial report you share.)*
 3. Under **Language & Localization**, pick **English** or **বাংলা**, toggle **Bengali Numerals (`৳ ১২,৫০০`)** if preferred, and choose your preferred date format.
-4. Under **Appearance & Theme**, choose **Light**, **Dark**, or **System**.
+4. Under **Appearance & Theme**, pick a color theme (**Editorial Burgundy**, **Emerald Ledger**, or glossy **Classic iOS**) and choose **Light**, **Dark**, or **System**.
 5. When you are ready to track real properties, go to **Demo Data & Portfolio Reset → Clear All Data** to start with a clean blank ledger.
 
 ---
@@ -148,7 +148,7 @@ Behind every payment, bill, deposit, and expense, RentLedger keeps balanced **De
 - **Trial Bal:** Instant verification that total **Debits == Credits**.
 
 ### 15 Exportable Financial Reports
-Open **Home `+` → Reports** *(or **More → Financial Reports**)* to preview 15 reports (Monthly/Annual Rent Statements, Collection & Dues, Tenant/Property/Unit Statements, Expenses, Security Deposits, Cash Book, Trial Balance, Income/Expense) and export them as **PDF**, **CSV**, or **Excel (XLSX)**.
+Open **Home `+` → Reports** *(or **More → Financial Reports**)* to preview 15 reports—opening directly to **General Ledger** first—(Monthly/Annual Rent Statements, Collection & Dues, Tenant/Property/Unit Statements, Expenses, Security Deposits, Cash Book, Trial Balance, Income/Expense) and export them as **PDF**, **CSV**, or **Excel (XLSX)**.
 
 ---
 
@@ -198,4 +198,4 @@ To protect accounting integrity, posted payments and expenses are never silently
 
 ---
 
-Need help or want to suggest an improvement? Open an issue on [GitHub Issues](https://github.com/tufaful/RentLedger/issues).
+Need help or want to suggest an improvement? Open an issue on [GitHub Issues](https://github.com/tufaful/RentLedger/issues) or email **ambia.inbox@gmail.com** *(also linked inside **Settings → About**)*.

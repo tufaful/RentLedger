@@ -76,6 +76,7 @@ import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MoneyText
 import com.example.core.designsystem.StatusTag
 import com.example.core.designsystem.TaskFlowTopBar
+import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.core.storage.AttachmentStorage
 import com.example.domain.model.Expense
 import com.example.domain.model.ExpenseStatus
@@ -128,6 +129,7 @@ fun ExpensesScreen(
     val postedTotal = state.expenses.filter { it.status == ExpenseStatus.POSTED }.sumOf { it.amountPoisha }
 
     Scaffold(
+        containerColor = ledgerScaffoldContainerColor(),
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.property_expenses),

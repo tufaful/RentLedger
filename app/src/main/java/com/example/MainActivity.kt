@@ -10,8 +10,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -24,13 +26,16 @@ import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,10 +72,14 @@ import androidx.navigation.toRoute
 import com.example.core.common.DateUtil
 import com.example.core.datastore.AppLanguage
 import com.example.core.datastore.UserSettings
+import androidx.compose.ui.graphics.Color
 import com.example.core.designsystem.LocalDatePattern
+import com.example.core.designsystem.LocalLedgerStyle
 import com.example.core.designsystem.RentLedgerShellTopBar
 import com.example.core.designsystem.RentLedgerTheme
 import com.example.core.designsystem.TransactionVoucherModal
+import com.example.core.designsystem.glossyNavBarBackground
+import com.example.core.designsystem.ledgerBackdrop
 import com.example.di.RentLedgerContainer
 import com.example.di.RentLedgerViewModelFactory
 import com.example.core.notifications.ReminderWorker
@@ -165,7 +174,10 @@ class MainActivity : FragmentActivity() {
                 androidx.compose.ui.platform.LocalConfiguration provides localizedConfig,
                 LocalDatePattern provides settings.datePattern
             ) {
-                RentLedgerTheme(themeMode = settings.themeMode) {
+                RentLedgerTheme(
+                    themeMode = settings.themeMode,
+                    appTheme = settings.appTheme
+                ) {
                     var unlocked by rememberSaveable { mutableStateOf(false) }
                     val lifecycleOwner = LocalLifecycleOwner.current
                     DisposableEffect(lifecycleOwner, settings.pinEnabled) {
@@ -289,10 +301,12 @@ fun RentLedgerApp(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val ledgerStyle = LocalLedgerStyle.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().ledgerBackdrop()) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
+            containerColor = Color.Transparent,
             topBar = {
                 if (isTopLevel) {
                     RentLedgerShellTopBar(
@@ -305,28 +319,46 @@ fun RentLedgerApp(
             },
             bottomBar = {
                 if (isTopLevel && !useRail) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        topTabs.forEach { tab ->
-                            val selected = when (tab.route) {
-                                HomeRoute -> currentDest?.hasRoute<HomeRoute>() == true
-                                PropertiesRoute -> currentDest?.hasRoute<PropertiesRoute>() == true
-                                TenantsRoute -> currentDest?.hasRoute<TenantsRoute>() == true
-                                LedgerRoute -> currentDest?.hasRoute<LedgerRoute>() == true
-                                MoreRoute -> currentDest?.hasRoute<MoreRoute>() == true
-                                else -> false
+                    val navItemColors = if (ledgerStyle.isClassicIos) {
+                        NavigationBarItemDefaults.colors(
+                            selectedIconColor = ledgerStyle.navBarActive,
+                            selectedTextColor = ledgerStyle.navBarActive,
+                            unselectedIconColor = ledgerStyle.navBarInactive,
+                            unselectedTextColor = ledgerStyle.navBarInactive,
+                            indicatorColor = ledgerStyle.navBarActive.copy(alpha = 0.22f)
+                        )
+                    } else {
+                        NavigationBarItemDefaults.colors()
+                    }
+                    Column(modifier = Modifier.fillMaxWidth().glossyNavBarBackground()) {
+                        HorizontalDivider(
+                            thickness = ledgerStyle.dividerThickness,
+                            color = if (ledgerStyle.isClassicIos) Color.Black.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outlineVariant
+                        )
+                        NavigationBar(containerColor = Color.Transparent) {
+                            topTabs.forEach { tab ->
+                                val selected = when (tab.route) {
+                                    HomeRoute -> currentDest?.hasRoute<HomeRoute>() == true
+                                    PropertiesRoute -> currentDest?.hasRoute<PropertiesRoute>() == true
+                                    TenantsRoute -> currentDest?.hasRoute<TenantsRoute>() == true
+                                    LedgerRoute -> currentDest?.hasRoute<LedgerRoute>() == true
+                                    MoreRoute -> currentDest?.hasRoute<MoreRoute>() == true
+                                    else -> false
+                                }
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTopTab(tab.route) },
+                                    colors = navItemColors,
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = stringResource(tab.labelRes)
+                                        )
+                                    },
+                                    label = { Text(stringResource(tab.labelRes)) },
+                                    modifier = Modifier.testTag(tab.testTag)
+                                )
                             }
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTopTab(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
-                                    )
-                                },
-                                label = { Text(stringResource(tab.labelRes)) },
-                                modifier = Modifier.testTag(tab.testTag)
-                            )
                         }
                     }
                 }
@@ -338,7 +370,21 @@ fun RentLedgerApp(
                     .padding(innerPadding)
             ) {
                 if (isTopLevel && useRail) {
-                    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                    val railItemColors = if (ledgerStyle.isClassicIos) {
+                        NavigationRailItemDefaults.colors(
+                            selectedIconColor = ledgerStyle.navBarActive,
+                            selectedTextColor = ledgerStyle.navBarActive,
+                            unselectedIconColor = ledgerStyle.navBarInactive,
+                            unselectedTextColor = ledgerStyle.navBarInactive,
+                            indicatorColor = ledgerStyle.navBarActive.copy(alpha = 0.22f)
+                        )
+                    } else {
+                        NavigationRailItemDefaults.colors()
+                    }
+                    NavigationRail(
+                        containerColor = Color.Transparent,
+                        modifier = Modifier.glossyNavBarBackground()
+                    ) {
                         topTabs.forEach { tab ->
                             val selected = when (tab.route) {
                                 HomeRoute -> currentDest?.hasRoute<HomeRoute>() == true
@@ -351,6 +397,7 @@ fun RentLedgerApp(
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { navigateTopTab(tab.route) },
+                                colors = railItemColors,
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
