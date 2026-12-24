@@ -60,7 +60,17 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 secret is EMPTY or not found."
           fi
       - name: Run Verification Tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "testDebugUnitTest attempt $attempt failed (e.g. transient Maven Central error); retrying in 15s..."
+              sleep 15
+            fi
+          done
+          exit 1
       - name: Build Debug APK, Signed Release APK, and AAB
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
