@@ -90,7 +90,6 @@ import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.LocalLedgerStyle
 import com.example.core.designsystem.MonoTextStyles
 import com.example.core.designsystem.MoneyText
-import com.example.core.designsystem.glossyBadgeSheen
 import com.example.core.designsystem.glossyButtonBackground
 import com.example.core.designsystem.glossyHeroBackground
 import com.example.domain.model.DashboardSummary
@@ -553,63 +552,43 @@ private fun HeroNoiCard(
 ) {
     val style = LocalLedgerStyle.current
     val heroTextColor = if (style.isClassicIos) style.heroContent else MaterialTheme.colorScheme.onPrimaryContainer
-    val tileContainerColor = if (style.isClassicIos) Color.Black.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
-    val tileBorder = if (style.isClassicIos) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.22f)) else null
+    val tileContainerColor = if (style.isClassicIos) Color.Black.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.24f)
+    val tileBorder = if (style.isClassicIos) BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)) else null
     val heroTextShadow = if (style.isClassicIos) {
-        Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, -1.5f), blurRadius = 2.5f)
+        Shadow(color = Color.Black.copy(alpha = 0.35f), offset = Offset(0f, -1f), blurRadius = 2f)
     } else {
         null
     }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (style.isClassicIos) style.heroBottom else MaterialTheme.colorScheme.primaryContainer,
         contentColor = heroTextColor,
-        border = if (style.isClassicIos) BorderStroke(1.dp, style.heroBorder) else null,
-        shadowElevation = if (style.isClassicIos) 5.dp else 0.dp
+        border = if (style.isClassicIos) BorderStroke(0.75.dp, style.heroBorder) else null,
+        shadowElevation = if (style.isClassicIos) 4.dp else 0.dp
     ) {
         Column(
             modifier = Modifier
                 .glossyHeroBackground()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "${stringResource(R.string.net_operating_income)} • $periodLabel",
                     style = MaterialTheme.typography.labelMedium.copy(shadow = heroTextShadow),
-                    color = heroTextColor,
+                    color = heroTextColor.copy(alpha = 0.86f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = if (style.isClassicIos) Color.Black.copy(alpha = 0.28f) else MaterialTheme.colorScheme.primary,
-                    contentColor = if (style.isClassicIos) Color.White else MaterialTheme.colorScheme.onPrimary,
-                    border = if (style.isClassicIos) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.35f)) else null
-                ) {
-                    Text(
-                        text = "BDT ৳",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier
-                            .then(if (style.isClassicIos) Modifier.glossyBadgeSheen() else Modifier)
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+                Text(
+                    text = MoneyFormatter.formatBdt(summary.netOperatingIncomePoisha, bengaliNumerals = bengaliNumerals),
+                    style = MaterialTheme.typography.displaySmall.copy(shadow = heroTextShadow),
+                    color = heroTextColor,
+                    modifier = Modifier.testTag("dashboard_noi_amount")
+                )
             }
-            Text(
-                text = MoneyFormatter.formatBdt(summary.netOperatingIncomePoisha, bengaliNumerals = bengaliNumerals),
-                style = MaterialTheme.typography.headlineLarge.copy(shadow = heroTextShadow),
-                color = heroTextColor,
-                modifier = Modifier.testTag("dashboard_noi_amount")
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap)
@@ -624,8 +603,8 @@ private fun HeroNoiCard(
                         .testTag("hero_income_tile")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -663,8 +642,8 @@ private fun HeroNoiCard(
                         .testTag("hero_expense_tile")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

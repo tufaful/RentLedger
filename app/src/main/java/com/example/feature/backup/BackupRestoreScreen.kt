@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,7 @@ import com.example.core.common.DateUtil
 import com.example.core.common.LocalizationHelper
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MonoTextStyles
@@ -274,6 +276,8 @@ fun BackupRestoreScreen(
         val mismatch = pass2.isNotEmpty() && pass1 != pass2
         AlertDialog(
             onDismissRequest = { showExportPasswordDialog = false },
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.set_backup_password)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -335,6 +339,8 @@ fun BackupRestoreScreen(
         var restorePass by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { pendingRestoreUri = null },
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.decrypt_restore_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

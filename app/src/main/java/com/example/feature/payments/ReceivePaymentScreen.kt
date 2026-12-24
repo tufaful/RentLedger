@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,6 +61,7 @@ import com.example.core.common.MoneyFormatter
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.DatePickerField
 import com.example.core.designsystem.EmptyStateView
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LocalDatePattern
 import com.example.core.designsystem.MonoTextStyles
@@ -693,6 +695,8 @@ fun ReceivePaymentScreen(
     reverseTargetId?.let { payId ->
         AlertDialog(
             onDismissRequest = { reverseTargetId = null },
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_payment_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

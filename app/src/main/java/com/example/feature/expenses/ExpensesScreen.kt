@@ -69,6 +69,7 @@ import com.example.core.common.MoneyFormatter
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.AttachmentPreviewDialog
 import com.example.core.designsystem.DatePickerField
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
@@ -394,6 +395,8 @@ fun ExpensesScreen(
     reverseTarget?.let { exp ->
         AlertDialog(
             onDismissRequest = { reverseTarget = null },
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_expense_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -496,8 +499,8 @@ private fun ExpenseFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(if (initial == null) stringResource(R.string.record_expense) else stringResource(R.string.edit_draft_expense)) },
         text = {
             Column(
@@ -587,6 +590,7 @@ private fun ExpenseFormDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text(stringResource(R.string.expense_title_required)) },
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("expense_title_input")
                 )
@@ -594,7 +598,10 @@ private fun ExpenseFormDialog(
                     value = amount,
                     onValueChange = { amount = it },
                     label = { Text(stringResource(R.string.amount_bdt_required)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Next
+                    ),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("expense_amount_input")
                 )

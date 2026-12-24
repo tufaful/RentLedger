@@ -70,6 +70,7 @@ import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.DatePickerField
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LocalDatePattern
@@ -564,6 +565,8 @@ fun MonthlyBillingScreen(
         var inlineError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { reverseTargetCharge = null },
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_charge_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -632,8 +635,8 @@ private fun ManualChargeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.add_utility_service_charge)) },
         text = {
             Column(
@@ -768,8 +771,8 @@ private fun AddMeterDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.register_utility_meter)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -874,8 +877,8 @@ private fun MeterReadingDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.record_reading_title, meter.meterNumber)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -938,8 +941,8 @@ private fun DiscountWaiverDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.apply_discount_or_waiver)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

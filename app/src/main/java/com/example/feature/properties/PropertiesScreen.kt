@@ -64,6 +64,7 @@ import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.LedgerCard
 import com.example.core.designsystem.LoadingStateView
 import com.example.core.designsystem.MonoTextStyles
@@ -450,8 +451,8 @@ fun PropertyFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(if (initial == null) stringResource(R.string.add_property) else stringResource(R.string.edit_property)) },
         text = {
             Column(

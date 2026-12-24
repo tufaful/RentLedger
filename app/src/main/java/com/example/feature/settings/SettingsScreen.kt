@@ -75,6 +75,7 @@ import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
 import com.example.core.datastore.AppLanguage
 import com.example.core.designsystem.AppSpacing
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.AppTheme
 import com.example.core.designsystem.ClassicIosLightPrimary
 import com.example.core.designsystem.ClassicIosLightSecondary
@@ -600,8 +601,8 @@ fun SettingsScreen(
 
         AlertDialog(
             onDismissRequest = { showOwnerDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.owner_profile)) },
             text = {
                 Column(
@@ -636,8 +637,8 @@ fun SettingsScreen(
         val mismatch = confirmPin.isNotEmpty() && pin != confirmPin
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.set_pin_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

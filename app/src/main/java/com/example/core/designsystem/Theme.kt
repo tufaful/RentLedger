@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.core.common.LocalizationHelper
 
 val LocalDatePattern = compositionLocalOf { "dd MMM yyyy" }
 
@@ -62,13 +63,13 @@ data class LedgerThemeStyle(
 val LocalLedgerStyle = staticCompositionLocalOf { LedgerThemeStyle() }
 
 object AppSpacing {
-    val ScreenHorizontal = 12.dp
-    val ScreenVertical = 10.dp
-    val SectionGap = 10.dp
-    val CardPadding = 12.dp
-    val CompactCardPadding = 10.dp
-    val ItemGap = 6.dp
-    val RowGap = 8.dp
+    val ScreenHorizontal = 16.dp
+    val ScreenVertical = 14.dp
+    val SectionGap = 14.dp
+    val CardPadding = 16.dp
+    val CompactCardPadding = 12.dp
+    val ItemGap = 8.dp
+    val RowGap = 10.dp
 }
 
 
@@ -344,8 +345,8 @@ fun RentLedgerTheme(
             cardTop = ClassicIosLightCardTop,
             cardBottom = ClassicIosLightCardBottom,
             cardBorder = ClassicIosLightCardBorder,
-            cardElevation = 4.dp,
-            cardBevelHighlight = Color.White,
+            cardElevation = 3.dp,
+            cardBevelHighlight = Color.White.copy(alpha = 0.72f),
             topBarTop = ClassicIosLightTopBarTop,
             topBarMid = ClassicIosLightTopBarMid,
             topBarLowerStart = ClassicIosLightTopBarLowerStart,
@@ -380,8 +381,8 @@ fun RentLedgerTheme(
             cardTop = ClassicIosDarkCardTop,
             cardBottom = ClassicIosDarkCardBottom,
             cardBorder = ClassicIosDarkCardBorder,
-            cardElevation = 5.dp,
-            cardBevelHighlight = Color.White.copy(alpha = 0.16f),
+            cardElevation = 4.dp,
+            cardBevelHighlight = Color.White.copy(alpha = 0.12f),
             topBarTop = ClassicIosDarkTopBarTop,
             topBarMid = ClassicIosDarkTopBarMid,
             topBarLowerStart = ClassicIosDarkTopBarLowerStart,
@@ -411,10 +412,11 @@ fun RentLedgerTheme(
         else -> LedgerThemeStyle(isClassicIos = false, isDark = isDark)
     }
 
+    val isBengali = LocalizationHelper.isCurrentLocaleBengali()
     CompositionLocalProvider(LocalLedgerStyle provides ledgerStyle) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = RentLedgerTypography,
+            typography = rentLedgerTypography(isBengali),
             shapes = shapes,
             content = content
         )
@@ -490,19 +492,19 @@ fun Modifier.glossyTopBarBackground(): Modifier {
             topLeft = Offset(0f, splitY),
             size = androidx.compose.ui.geometry.Size(size.width, size.height - splitY)
         )
-        // Razor-sharp glass specular highlight line at very top
+        // Subtle glass specular highlight line at very top
         drawLine(
-            color = Color.White.copy(alpha = if (style.isDark) 0.26f else 0.55f),
+            color = Color.White.copy(alpha = if (style.isDark) 0.16f else 0.34f),
             start = Offset(0f, 0.75.dp.toPx()),
             end = Offset(size.width, 0.75.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
+            strokeWidth = 0.75.dp.toPx()
         )
-        // Crisp horizon line dividing upper/lower gloss planes
+        // Soft horizon line dividing upper/lower gloss planes
         drawLine(
-            color = Color.White.copy(alpha = if (style.isDark) 0.08f else 0.22f),
+            color = Color.White.copy(alpha = if (style.isDark) 0.05f else 0.12f),
             start = Offset(0f, splitY),
             end = Offset(size.width, splitY),
-            strokeWidth = 0.75.dp.toPx()
+            strokeWidth = 0.5.dp.toPx()
         )
     }
 }
@@ -573,24 +575,24 @@ fun Modifier.glossyCardBackground(
                 colors = listOf(style.cardTop, style.cardBottom)
             )
         )
-        // Soft glossy glass reflection across top ~22% of the porcelain card
+        // Restrained porcelain reflection across top ~20% of the card
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (style.isDark) 0.08f else 0.72f),
+                    Color.White.copy(alpha = if (style.isDark) 0.05f else 0.42f),
                     Color.Transparent
                 ),
                 startY = 0f,
-                endY = size.height * 0.24f
+                endY = size.height * 0.20f
             ),
-            size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.24f)
+            size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.20f)
         )
         // Inner top specular rim line
         drawLine(
             color = style.cardBevelHighlight,
             start = Offset(10.dp.toPx(), 1.dp.toPx()),
             end = Offset(size.width - 10.dp.toPx(), 1.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
+            strokeWidth = 0.75.dp.toPx()
         )
     }
 }
@@ -625,31 +627,31 @@ fun Modifier.glossyHeroBackground(): Modifier {
             topLeft = Offset(0f, splitY),
             size = androidx.compose.ui.geometry.Size(size.width, size.height - splitY)
         )
-        // Specular wet-glass sheen along upper half
+        // Restrained wet-glass sheen along upper half
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (style.isDark) 0.22f else 0.34f),
-                    Color.White.copy(alpha = 0.04f)
+                    Color.White.copy(alpha = if (style.isDark) 0.14f else 0.22f),
+                    Color.White.copy(alpha = 0.02f)
                 ),
                 startY = 0f,
                 endY = splitY
             ),
             size = androidx.compose.ui.geometry.Size(size.width, splitY)
         )
-        // Crisp top specular hairline
+        // Subtle top specular hairline
         drawLine(
-            color = Color.White.copy(alpha = if (style.isDark) 0.30f else 0.55f),
+            color = Color.White.copy(alpha = if (style.isDark) 0.20f else 0.36f),
             start = Offset(10.dp.toPx(), 1.dp.toPx()),
             end = Offset(size.width - 10.dp.toPx(), 1.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
+            strokeWidth = 0.75.dp.toPx()
         )
         // Subtle mid-horizon glint
         drawLine(
-            color = Color.White.copy(alpha = 0.14f),
+            color = Color.White.copy(alpha = 0.08f),
             start = Offset(0f, splitY),
             end = Offset(size.width, splitY),
-            strokeWidth = 0.75.dp.toPx()
+            strokeWidth = 0.5.dp.toPx()
         )
     }
 }
@@ -700,16 +702,16 @@ fun Modifier.glossyBadgeSheen(): Modifier = drawBehind {
     val splitY = size.height * 0.50f
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.10f)),
+            colors = listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f)),
             startY = 0f,
             endY = splitY
         ),
         size = androidx.compose.ui.geometry.Size(size.width, splitY)
     )
     drawLine(
-        color = Color.White.copy(alpha = 0.55f),
+        color = Color.White.copy(alpha = 0.34f),
         start = Offset(4.dp.toPx(), 0.75.dp.toPx()),
         end = Offset(size.width - 4.dp.toPx(), 0.75.dp.toPx()),
-        strokeWidth = 0.75.dp.toPx()
+        strokeWidth = 0.5.dp.toPx()
     )
 }

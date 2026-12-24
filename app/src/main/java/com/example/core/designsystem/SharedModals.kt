@@ -58,6 +58,16 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
+ * Shared dialog properties for all form and data-entry modals so accidental outside
+ * taps or downward scroll gestures near edges never close the modal and lose input.
+ */
+val FormDialogProperties = DialogProperties(
+    usePlatformDefaultWidth = false,
+    dismissOnClickOutside = false,
+    dismissOnBackPress = true
+)
+
+/**
  * Reusable Material 3 date input field backed by [DatePickerDialog] so users
  * never have to type raw `YYYY-MM-DD` strings by hand.
  */
@@ -275,6 +285,7 @@ fun PinVerificationDialog(
     var pinInput by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = FormDialogProperties,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

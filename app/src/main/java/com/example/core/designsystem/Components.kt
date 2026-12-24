@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
@@ -70,7 +69,7 @@ fun LedgerCard(
     val border = if (style.isClassicIos) {
         BorderStroke(0.75.dp, style.cardBorder)
     } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
     val elevation = if (style.isClassicIos) style.cardElevation else 0.dp
     val surfaceColor = if (style.isClassicIos && isDefaultContainer) style.cardBottom else containerColor
@@ -113,8 +112,8 @@ fun StatusTag(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraSmall,
         color = containerColor,
-        border = if (style.isClassicIos) BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.20f)) else null,
-        shadowElevation = if (style.isClassicIos) 2.dp else 0.dp
+        border = if (style.isClassicIos) BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.16f)) else null,
+        shadowElevation = if (style.isClassicIos) 1.dp else 0.dp
     ) {
         Text(
             text = text,
@@ -124,7 +123,7 @@ fun StatusTag(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .then(if (style.isClassicIos) Modifier.glossyBadgeSheen() else Modifier)
-                .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                .padding(horizontal = 8.dp, vertical = 2.5.dp)
         )
     }
 }
@@ -157,7 +156,6 @@ fun RentLedgerShellTopBar(
 ) {
     val style = LocalLedgerStyle.current
     val contentTint = if (style.isClassicIos) style.topBarContent else MaterialTheme.colorScheme.onSurface
-    val lockTint = if (style.isClassicIos) Color(0xFFB7F0BE) else MaterialTheme.colorScheme.tertiary
     val expenseTint = if (style.isClassicIos) Color(0xFFFFD1CE) else MaterialTheme.colorScheme.error
     val dividerColor = if (style.isClassicIos) style.topBarDivider else MaterialTheme.colorScheme.outlineVariant
 
@@ -206,35 +204,24 @@ fun RentLedgerShellTopBar(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = if (style.isClassicIos) {
-                                MaterialTheme.typography.titleMedium.copy(
-                                    shadow = Shadow(
-                                        color = Color.Black.copy(alpha = 0.55f),
-                                        offset = Offset(0f, -1.5f),
-                                        blurRadius = 2f
-                                    )
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = if (style.isClassicIos) {
+                            MaterialTheme.typography.titleMedium.copy(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.45f),
+                                    offset = Offset(0f, -1f),
+                                    blurRadius = 1.5f
                                 )
-                            } else {
-                                MaterialTheme.typography.titleMedium
-                            },
-                            color = contentTint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = stringResource(R.string.offline_encrypted),
-                            tint = lockTint,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
+                            )
+                        } else {
+                            MaterialTheme.typography.titleMedium
+                        },
+                        color = contentTint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
                 }
             },
             actions = {

@@ -47,12 +47,12 @@
     <string name="financial_reports_15">আর্থিক রিপোর্ট (১৫টি)</string>
     <string name="financial_reports_desc">ভাড়া, আদায়, ট্রায়াল ব্যালেন্স ও PDF, CSV, XLSX এক্সপোর্ট</string>
     <string name="reminders_due_alerts">রিমাইন্ডার ও বকেয়া সতর্কতা</string>
-    <string name="reminders_desc">ভাড়ার বকেয়া ও চুক্তির মেয়াদ শেষের লোকাল নোটিফিকেশন</string>
-    <string name="encrypted_backup_restore">এনক্রিপ্টেড ব্যাকআপ ও রিস্টোর</string>
-    <string name="backup_desc">AES-256-GCM .rledger নিরাপদ ব্যাকআপ ও রিস্টোর</string>
+    <string name="reminders_desc">ভাড়া ও চুক্তির মেয়াদ শেষের রিমাইন্ডার</string>
+    <string name="encrypted_backup_restore">ব্যাকআপ ও রিস্টোর</string>
+    <string name="backup_desc">পাসওয়ার্ড-সুরক্ষিত ব্যাকআপ ফাইল সংরক্ষণ ও রিস্টোর করুন</string>
     <string name="settings_language_security">সেটিংস, ভাষা ও নিরাপত্তা</string>
-    <string name="settings_desc">মালিকের প্রোফাইল, ইংরেজি / বাংলা, পিন ও বায়োমেট্রিক লক</string>
-    <string name="more_subtitle">বিলিং, জামানত, খরচ, অফলাইন রিপোর্ট ও এনক্রিপ্টেড ব্যাকআপ</string>
+    <string name="settings_desc">প্রোফাইল, ভাষা, অ্যাপ লক ও কাজের ইতিহাস</string>
+    <string name="more_subtitle">বিলিং, জামানত, খরচ, রিপোর্ট ও ব্যাকআপ</string>
     <string name="assign_to_vacant_unit">খালি ইউনিটে যুক্ত করুন</string>
     <string name="apply_advance">অগ্রিম সমন্বয় করুন</string>
     <string name="available_advance">জমাকৃত অগ্রিম</string>
@@ -67,7 +67,7 @@
     <string name="double_entry_breakdown">ডেবিট / ক্রেডিট হিসাব</string>
     <string name="debit_short">ডেবিট</string>
     <string name="credit_short">ক্রেডিট</string>
-    <string name="balanced_verified">সঠিক হিসাব (Dr == Cr)</string>
+    <string name="balanced_verified">হিসাব সঠিক আছে</string>
     <string name="copied_to_clipboard">লেনদেনের সারমর্ম কপি করা হয়েছে</string>
     <string name="pdf_saved_success">PDF ভাউচার সংরক্ষণ করা হয়েছে</string>
     <string name="tap_for_details">বিস্তারিত ও শেয়ার করতে যেকোনো লেনদেনে ট্যাপ করুন</string>
@@ -75,32 +75,32 @@
 
     <!-- Additional Settings & Common UI Strings (Bengali) -->
     <string name="settings_and_security">সেটিংস ও নিরাপত্তা</string>
-    <string name="offline_apache">১০০% অফলাইন • অ্যাপাচি ২.০ লাইসেন্স</string>
-    <string name="owner_profile">মালিক / ল্যান্ডলর্ড প্রোফাইল</string>
-    <string name="owner_profile_desc">রসিদ ও PDF-এর জন্য নাম, ব্যবসার নাম ও ফোন নম্বর সেট করুন</string>
+    <string name="offline_apache">সম্পূর্ণ প্রাইভেট ও অফলাইন</string>
+    <string name="owner_profile">মালিকের প্রোফাইল</string>
+    <string name="owner_profile_desc">রসিদে দেখানোর জন্য নাম, ব্যবসার নাম ও ফোন নম্বর</string>
     <string name="setup">সেটআপ</string>
     <string name="edit">এডিট</string>
-    <string name="language_localization">ভাষা ও লোকলাইজেশন</string>
+    <string name="language_localization">ভাষা ও সংখ্যা</string>
     <string name="bengali_numerals_label">বাংলা সংখ্যা (৳ ১২,৫০০)</string>
-    <string name="bengali_numerals_desc">টাকার পরিমাণ বাংলা অঙ্কে প্রদর্শন করুন</string>
-    <string name="appearance_theme">অ্যাপের থিম</string>
+    <string name="bengali_numerals_desc">টাকার পরিমাণ বাংলা অঙ্কে দেখান</string>
+    <string name="appearance_theme">থিম</string>
     <string name="app_lock_privacy">অ্যাপ লক ও গোপনীয়তা</string>
-    <string name="pin_lock_label">৪–৮ ডিজিট পিন লক</string>
-    <string name="pin_lock_active">PBKDF2-SHA256 + অ্যান্ড্রয়েড কিস্টোর সক্রিয়</string>
-    <string name="not_configured">কনফিগার করা হয়নি</string>
-    <string name="disable">নিষ্ক্রিয়</string>
+    <string name="pin_lock_label">পিন লক</string>
+    <string name="pin_lock_active">এই ফোনে চালু আছে</string>
+    <string name="not_configured">বন্ধ</string>
+    <string name="disable">বন্ধ করুন</string>
     <string name="enable_pin">পিন চালু করুন</string>
     <string name="biometric_unlock">বায়োমেট্রিক আনলক</string>
-    <string name="biometric_desc">অ্যাপ চালুর সময় ফিঙ্গারপ্রিন্ট বা ফেস প্রম্পট</string>
-    <string name="immutable_audit_log">অপরিবর্তনশীল অডিট লগ</string>
-    <string name="audit_log_subtitle">টি পোর্টফোলিও ও অ্যাকাউন্টিং ইভেন্ট</string>
+    <string name="biometric_desc">ফিঙ্গারপ্রিন্ট বা ফেস দিয়ে অ্যাপ খুলুন</string>
+    <string name="immutable_audit_log">কাজের ইতিহাস</string>
+    <string name="audit_log_subtitle">টি সাম্প্রতিক কার্যক্রম</string>
     <string name="view">দেখুন</string>
-    <string name="demo_reset_title">ডেমো ডাটা ও পোর্টফোলিও রিসেট</string>
-    <string name="demo_reset_desc">ঢাকা শহরের ৩টি প্রপার্টি, ৭টি ইউনিট, ৬ জন ভাড়াটিয়া এবং ৩ মাসের ডেমো লেনদেন লোড করুন অথবা নতুন করে শুরু করতে সব মুছুন।</string>
+    <string name="demo_reset_title">ডেমো ডাটা ও রিসেট</string>
+    <string name="demo_reset_desc">নমুনা পোর্টফোলিও দেখে নিন অথবা নতুন করে শুরু করতে সব তথ্য মুছে ফেলুন।</string>
     <string name="reset_demo_data">ডেমো ডাটা লোড করুন</string>
     <string name="clear_all_data">সব ডাটা মুছুন</string>
-    <string name="about_license">রেন্টলেজার ও অ্যাপাচি ২.০ লাইসেন্স</string>
-    <string name="about_subtitle">সংস্করণ ১.০.০ • নির্মাতা: Tufaful Ambia • বিডিটি (৳)</string>
+    <string name="about_license">রেন্টলেজার সম্পর্কে</string>
+    <string name="about_subtitle">সংস্করণ ১.০.০ • Tufaful Ambia</string>
     <string name="save">সংরক্ষণ</string>
     <string name="cancel">বাতিল</string>
     <string name="full_name_required">পূর্ণ নাম*</string>
@@ -167,7 +167,7 @@
     <string name="tab_accounts">হিসাবসমূহ</string>
     <string name="tab_cashbook">ক্যাশ বুক</string>
     <string name="tab_trial_balance">রেওয়ামিল</string>
-    <string name="trial_balance_verified">রেওয়ামিল যাচাইকৃত (Dr == Cr)</string>
+    <string name="trial_balance_verified">রেওয়ামিলের হিসাব ঠিক আছে</string>
     <string name="trial_balance_mismatch">রেওয়ামিল অমিল</string>
     <string name="no_journal_entries">কোনো জার্নাল এন্ট্রি নেই</string>
     <string name="no_journal_entries_desc">ভাড়া বিল, পেমেন্ট, জামানত ও খরচের মাধ্যমে স্বয়ংক্রিয়ভাবে ব্যালেন্সড ডাবল-এন্ট্রি তৈরি হয়।</string>
@@ -308,16 +308,16 @@
     <string name="check_overdue_alerts">বকেয়া বিল ও চুক্তির মেয়াদ যাচাই করুন</string>
 
     <!-- Backup & Restore UI Strings (Bengali) -->
-    <string name="backup_screen_title">এনক্রিপ্টেড ব্যাকআপ ও রিস্টোর</string>
-    <string name="backup_screen_subtitle">AES-256-GCM • SHA-256 যাচাইকৃত</string>
-    <string name="offline_data_responsibility">অফলাইন ডাটা সংরক্ষণ সতর্কতা</string>
-    <string name="offline_data_responsibility_desc">রেন্টলেজার ক্লাউড সিঙ্ক ছাড়া সম্পূর্ণ অফলাইনে এই ডিভাইসে ডাটা রাখে। ডিভাইস নষ্ট বা হারিয়ে যাওয়ার ঝুঁকি এড়াতে নিয়মিত এনক্রিপ্টেড ব্যাকআপ সংরক্ষণ করুন।</string>
-    <string name="create_encrypted_backup">এনক্রিপ্টেড ব্যাকআপ তৈরি করুন</string>
-    <string name="create_backup_desc">ডাটাবেজ, রসিদ এবং চেকসাম সহ একটি নিরাপদ AES-256-GCM .rledger ব্যাকআপ ফাইল তৈরি করে।</string>
-    <string name="export_backup_button">এনক্রিপ্টেড .rledger ব্যাকআপ এক্সপোর্ট করুন</string>
-    <string name="restore_from_backup">ব্যাকআপ থেকে রিস্টোর করুন</string>
-    <string name="restore_from_backup_desc">পাসওয়ার্ড ও চেকসাম যাচাই করে বর্তমান তথ্যের একটি নিরাপত্তা স্ন্যাপশট নিয়ে নতুন ব্যাকআপ প্রতিস্থাপন করে।</string>
-    <string name="select_file_to_restore">রিস্টোরের জন্য .rledger ফাইল নির্বাচন করুন</string>
+    <string name="backup_screen_title">ব্যাকআপ ও রিস্টোর</string>
+    <string name="backup_screen_subtitle">পাসওয়ার্ড-সুরক্ষিত ব্যাকআপ</string>
+    <string name="offline_data_responsibility">নিরাপদ কপি রাখুন</string>
+    <string name="offline_data_responsibility_desc">আপনার সব হিসাব শুধু এই ফোনেই থাকে। ফোন পরিবর্তন বা হারানোর ঝুঁকি এড়াতে নিয়মিত ব্যাকআপ নিন।</string>
+    <string name="create_encrypted_backup">ব্যাকআপ তৈরি করুন</string>
+    <string name="create_backup_desc">আপনার হিসাব, বিল এবং রসিদের ছবি একটি পাসওয়ার্ড-সুরক্ষিত .rledger ফাইলে সংরক্ষণ করে।</string>
+    <string name="export_backup_button">ব্যাকআপ ফাইল সেভ করুন</string>
+    <string name="restore_from_backup">ব্যাকআপ রিস্টোর করুন</string>
+    <string name="restore_from_backup_desc">আগের তথ্য বদলানোর আগে পাসওয়ার্ড ও ফাইল যাচাই করে নেয় এবং একটি সেফটি কপি রাখে।</string>
+    <string name="select_file_to_restore">ব্যাকআপ ফাইল বেছে নিন</string>
     <string name="backup_history_title">ব্যাকআপ ও রিস্টোরের ইতিহাস</string>
     <string name="no_backup_history">এখনও কোনো ব্যাকআপের ইতিহাস নেই</string>
     <string name="no_backup_history_desc">এক্সপোর্ট ও রিস্টোর করা সকল .rledger ফাইলের রেকর্ড এখানে থাকবে।</string>
@@ -580,7 +580,7 @@
     <string name="no_active_tenancies_hint">মাসিক বিল তৈরির জন্য খালি ইউনিটে একজন ভাড়াটিয়া যুক্ত করুন।</string>
     <string name="open_reminder_action">দেখুন</string>
     <string name="filter_unassigned">ইউনিটহীন</string>
-    <string name="backup_aes_note">ব্যাকআপ AES-256-GCM এনক্রিপ্টেড</string>
+    <string name="backup_aes_note">পাসওয়ার্ড দিয়ে সুরক্ষিত থাকে</string>
     <string name="date_format_label">তারিখ প্রদর্শনের ধরন</string>
     <string name="reverse_advance_action">অগ্রিম সমন্বয় বাতিল</string>
     <string name="reverse_advance_title">অগ্রিম সমন্বয়টি বাতিল করবেন?</string>

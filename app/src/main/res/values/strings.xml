@@ -47,12 +47,12 @@
     <string name="financial_reports_15">Financial Reports (15)</string>
     <string name="financial_reports_desc">Rent, collection, trial balance &amp; export to PDF, CSV, XLSX</string>
     <string name="reminders_due_alerts">Reminders &amp; Due Alerts</string>
-    <string name="reminders_desc">Local WorkManager rent due &amp; agreement expiry notifications</string>
-    <string name="encrypted_backup_restore">Encrypted Backup &amp; Restore</string>
-    <string name="backup_desc">AES-256-GCM .rledger archive via Storage Access Framework</string>
+    <string name="reminders_desc">Reminders for due rent and expiring leases</string>
+    <string name="encrypted_backup_restore">Backup &amp; Restore</string>
+    <string name="backup_desc">Save or restore a password-protected backup file</string>
     <string name="settings_language_security">Settings, Language &amp; Security</string>
-    <string name="settings_desc">Owner profile, English / বাংলা, PIN &amp; Biometric lock, Audit log</string>
-    <string name="more_subtitle">Billing, deposits, expenses, offline reports, and encrypted backup</string>
+    <string name="settings_desc">Profile, language, app lock, and activity history</string>
+    <string name="more_subtitle">Billing, deposits, expenses, reports, and backups</string>
     <string name="assign_to_vacant_unit">Assign to Vacant Unit</string>
     <string name="apply_advance">Apply Advance</string>
     <string name="available_advance">Available Advance</string>
@@ -67,7 +67,7 @@
     <string name="double_entry_breakdown">Double-Entry Accounting</string>
     <string name="debit_short">Dr</string>
     <string name="credit_short">Cr</string>
-    <string name="balanced_verified">Balanced (Dr == Cr)</string>
+    <string name="balanced_verified">Accounts balanced</string>
     <string name="copied_to_clipboard">Receipt summary copied to clipboard</string>
     <string name="pdf_saved_success">PDF voucher saved successfully</string>
     <string name="tap_for_details">Tap any transaction for receipt, details &amp; sharing</string>
@@ -75,32 +75,32 @@
 
     <!-- Additional Settings & Common UI Strings -->
     <string name="settings_and_security">Settings &amp; Security</string>
-    <string name="offline_apache">100% Offline • Apache 2.0</string>
-    <string name="owner_profile">Owner / Landlord Profile</string>
-    <string name="owner_profile_desc">Configure landlord name, business title &amp; phone for PDF receipts</string>
+    <string name="offline_apache">Private &amp; offline</string>
+    <string name="owner_profile">Owner Profile</string>
+    <string name="owner_profile_desc">Name, business title, and phone shown on receipts</string>
     <string name="setup">Setup</string>
     <string name="edit">Edit</string>
-    <string name="language_localization">Language &amp; Localization</string>
+    <string name="language_localization">Language &amp; Numbers</string>
     <string name="bengali_numerals_label">Bengali Numerals (৳ ১২,৫০০)</string>
-    <string name="bengali_numerals_desc">Format BDT amounts using Bengali digits</string>
-    <string name="appearance_theme">Appearance &amp; Theme</string>
+    <string name="bengali_numerals_desc">Show amounts using Bengali digits</string>
+    <string name="appearance_theme">Theme</string>
     <string name="app_lock_privacy">App Lock &amp; Privacy</string>
-    <string name="pin_lock_label">4–8 Digit PIN Lock</string>
-    <string name="pin_lock_active">PBKDF2-SHA256 + Android Keystore active</string>
-    <string name="not_configured">Not configured</string>
+    <string name="pin_lock_label">PIN Lock</string>
+    <string name="pin_lock_active">Enabled on this device</string>
+    <string name="not_configured">Off</string>
     <string name="disable">Disable</string>
     <string name="enable_pin">Enable PIN</string>
     <string name="biometric_unlock">Biometric Unlock</string>
-    <string name="biometric_desc">Fingerprint / Face prompt on launch</string>
-    <string name="immutable_audit_log">Immutable Audit Log</string>
-    <string name="audit_log_subtitle">recorded portfolio &amp; accounting events</string>
+    <string name="biometric_desc">Use fingerprint or face to unlock</string>
+    <string name="immutable_audit_log">Activity History</string>
+    <string name="audit_log_subtitle">recent changes &amp; events</string>
     <string name="view">View</string>
-    <string name="demo_reset_title">Demo Data &amp; Portfolio Reset</string>
-    <string name="demo_reset_desc">Load a sample Dhaka multi-property portfolio with balanced ledgers, meters, advances, deposits, and expenses, or clear all records to start fresh.</string>
-    <string name="reset_demo_data">Reset Demo Data</string>
+    <string name="demo_reset_title">Demo Data &amp; Reset</string>
+    <string name="demo_reset_desc">Try a sample multi-property portfolio or clear all records to start fresh.</string>
+    <string name="reset_demo_data">Load Demo Data</string>
     <string name="clear_all_data">Clear All Data</string>
-    <string name="about_license">About RentLedger &amp; Apache 2.0 License</string>
-    <string name="about_subtitle">Version 1.0.0 • By Tufaful Ambia • BDT (৳)</string>
+    <string name="about_license">About RentLedger</string>
+    <string name="about_subtitle">Version 1.0.0 • By Tufaful Ambia</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="full_name_required">Full Name*</string>
@@ -169,7 +169,7 @@
     <string name="tab_accounts">Accounts</string>
     <string name="tab_cashbook">Cash Book</string>
     <string name="tab_trial_balance">Trial Bal</string>
-    <string name="trial_balance_verified">Trial Balance Verified (Dr == Cr)</string>
+    <string name="trial_balance_verified">Trial Balance is balanced</string>
     <string name="trial_balance_mismatch">Trial Balance Mismatch</string>
     <string name="no_journal_entries">No Journal Entries</string>
     <string name="no_journal_entries_desc">Rent charges, tenant payments, deposits, and expenses automatically create balanced double-entry journals.</string>
@@ -310,16 +310,16 @@
     <string name="check_overdue_alerts">Check Overdue Charges &amp; Lease Expiries</string>
 
     <!-- Backup & Restore UI Strings -->
-    <string name="backup_screen_title">Encrypted Backup &amp; Restore</string>
-    <string name="backup_screen_subtitle">AES-256-GCM • SHA-256 Verified</string>
-    <string name="offline_data_responsibility">Offline Data Responsibility</string>
-    <string name="offline_data_responsibility_desc">RentLedger stores all data strictly on this device with zero cloud sync. Export regular encrypted .rledger backups to external storage or Drive to protect against phone loss.</string>
-    <string name="create_encrypted_backup">Create Encrypted Backup</string>
-    <string name="create_backup_desc">Packages rentledger.db, receipts, and checksum manifest inside an AES-256-GCM .rledger archive.</string>
-    <string name="export_backup_button">Export Encrypted .rledger Backup</string>
-    <string name="restore_from_backup">Restore From Backup</string>
-    <string name="restore_from_backup_desc">Validates password, SHA-256 checksum, and SQLite PRAGMA integrity before creating a safety snapshot and swapping live data.</string>
-    <string name="select_file_to_restore">Select .rledger File to Restore</string>
+    <string name="backup_screen_title">Backup &amp; Restore</string>
+    <string name="backup_screen_subtitle">Password-protected local backup</string>
+    <string name="offline_data_responsibility">Keep a Safe Copy</string>
+    <string name="offline_data_responsibility_desc">Your records stay only on this phone. Save a backup copy somewhere safe in case you change or lose your device.</string>
+    <string name="create_encrypted_backup">Create Backup</string>
+    <string name="create_backup_desc">Saves your accounts, bills, and receipt photos inside a password-protected .rledger file.</string>
+    <string name="export_backup_button">Export Backup File</string>
+    <string name="restore_from_backup">Restore Backup</string>
+    <string name="restore_from_backup_desc">Checks your password and verifies file safety before replacing current records. A safety copy is saved first.</string>
+    <string name="select_file_to_restore">Choose Backup File</string>
     <string name="backup_history_title">Backup &amp; Restore History</string>
     <string name="no_backup_history">No Backup History Yet</string>
     <string name="no_backup_history_desc">Exported and restored .rledger archives are logged here with SHA-256 fingerprints.</string>
@@ -582,7 +582,7 @@
     <string name="no_active_tenancies_hint">Assign a tenant to a vacant unit to enable monthly billing.</string>
     <string name="open_reminder_action">Open</string>
     <string name="filter_unassigned">Unassigned</string>
-    <string name="backup_aes_note">Backups use AES-256-GCM</string>
+    <string name="backup_aes_note">Protected with password encryption</string>
     <string name="date_format_label">Date Display Format</string>
     <string name="reverse_advance_action">Undo Advance Apply</string>
     <string name="reverse_advance_title">Undo advance application?</string>

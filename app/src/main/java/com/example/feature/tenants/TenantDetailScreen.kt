@@ -72,6 +72,7 @@ import com.example.core.common.MoneyFormatter
 import com.example.core.designsystem.AttachmentPreviewDialog
 import com.example.core.designsystem.ConfirmationDialog
 import com.example.core.designsystem.DatePickerField
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
@@ -515,8 +516,8 @@ fun TenantDetailScreen(
 
         AlertDialog(
             onDismissRequest = { editTenancyTarget = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.edit_tenancy)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -576,6 +577,8 @@ fun TenantDetailScreen(
         var inlineError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { reverseAdvanceTarget = null },
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_advance_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -617,8 +620,8 @@ fun TenantDetailScreen(
         var inlineError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { reviseTenancy = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.create_rent_term_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -679,8 +682,8 @@ fun TenantDetailScreen(
         var inlineError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { endTenancyTarget = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+            properties = FormDialogProperties,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.end_terminate_tenancy_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -788,8 +791,8 @@ private fun AssignVacantUnitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.assign_to_vacant_unit)) },
         text = {
             if (vacantUnits.isEmpty()) {

@@ -69,6 +69,7 @@ import com.example.core.common.MoneyFormatter
 import com.example.core.designsystem.AttachmentPreviewDialog
 import com.example.core.designsystem.ConfirmationDialog
 import com.example.core.designsystem.DatePickerField
+import com.example.core.designsystem.FormDialogProperties
 import com.example.core.designsystem.AppSpacing
 import com.example.core.designsystem.EmptyStateView
 import com.example.core.designsystem.LedgerCard
@@ -537,8 +538,8 @@ private fun UnitFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(if (initial == null) stringResource(R.string.add_unit) else stringResource(R.string.edit_unit)) },
         text = {
             Column(
@@ -670,8 +671,8 @@ private fun CreateTenancyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
+        properties = FormDialogProperties,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.assign_tenant_unit_title, unit.unitNumber)) },
         text = {
             if (tenants.isEmpty()) {
