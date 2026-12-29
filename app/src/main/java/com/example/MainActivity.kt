@@ -54,7 +54,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -142,7 +148,7 @@ class MainActivity : FragmentActivity() {
         val container = (application as RentLedgerApplication).container
         container.reminderScheduler.scheduleDailyReminders()
         lifecycleScope.launch(Dispatchers.IO) {
-            container.demoDataSeeder.seedIfFirstLaunch()
+            container.systemRepository.pruneAuditLogs()
             val currentSettings = container.settingsDataStore.settingsFlow.first()
             container.systemRepository.refreshAutomatedReminders(
                 todayIso = DateUtil.todayIso(),
@@ -151,11 +157,22 @@ class MainActivity : FragmentActivity() {
             )
         }
         setContent {
-            val settings by container.settingsDataStore.settingsFlow.collectAsStateWithLifecycle(
-                initialValue = UserSettings()
+            val nullableSettings by container.settingsDataStore.settingsFlow.collectAsStateWithLifecycle(
+                initialValue = null
             )
             val restoreGeneration by container.restoreGeneration.collectAsStateWithLifecycle()
             val openRoute by pendingOpenRoute
+
+            if (nullableSettings == null) {
+                RentLedgerTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {}
+                }
+                return@setContent
+            }
+            val settings = nullableSettings!!
 
             val (localizedContext, localizedConfig) = remember(settings.language.tag, this) {
                 val locale = Locale.forLanguageTag(settings.language.tag)
@@ -190,22 +207,34 @@ class MainActivity : FragmentActivity() {
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                     }
 
-                    if (settings.pinEnabled && !unlocked) {
-                        AppLockScreen(
-                            activity = this,
+                    // Keep RentLedgerApp mounted so ON_STOP locking (e.g. Photo Picker / Share) never loses open forms or nav state.
+                    key(restoreGeneration) {
+                        RentLedgerApp(
+                            container = container,
                             settings = settings,
-                            pinSecurityManager = container.pinSecurityManager,
-                            onUnlocked = { unlocked = true },
-                            onFailedAttempt = { container.settingsDataStore.recordFailedPinAttempt() },
-                            onResetLockout = { container.settingsDataStore.resetPinLockout() }
+                            pendingOpenRoute = openRoute,
+                            onConsumeOpenRoute = { pendingOpenRoute.value = null }
                         )
-                    } else {
-                        key(restoreGeneration) {
-                            RentLedgerApp(
-                                container = container,
+                    }
+
+                    // Render AppLockScreen in a top-most full-screen Dialog window so it always covers open form AlertDialogs.
+                    if (settings.pinEnabled && !unlocked) {
+                        Dialog(
+                            onDismissRequest = {},
+                            properties = DialogProperties(
+                                usePlatformDefaultWidth = false,
+                                decorFitsSystemWindows = false,
+                                dismissOnBackPress = false,
+                                dismissOnClickOutside = false
+                            )
+                        ) {
+                            AppLockScreen(
+                                activity = this,
                                 settings = settings,
-                                pendingOpenRoute = openRoute,
-                                onConsumeOpenRoute = { pendingOpenRoute.value = null }
+                                pinSecurityManager = container.pinSecurityManager,
+                                onUnlocked = { unlocked = true },
+                                onFailedAttempt = { container.settingsDataStore.recordFailedPinAttempt() },
+                                onResetLockout = { container.settingsDataStore.resetPinLockout() }
                             )
                         }
                     }
@@ -249,6 +278,7 @@ fun RentLedgerApp(
     val currentDest = backStackEntry?.destination
     val scope = rememberCoroutineScope()
     var activeVoucher by remember { mutableStateOf<TransactionVoucher?>(null) }
+    val restoreBanner by container.restoreBannerMessage.collectAsStateWithLifecycle()
     val isBengali = settings.language == AppLanguage.BENGALI
 
     LaunchedEffect(pendingOpenRoute) {
@@ -589,6 +619,21 @@ fun RentLedgerApp(
                                 viewModel = vm,
                                 onBack = { navController.popBackStack() }
                             )
+                        }
+                    }
+                    restoreBanner?.let { msg ->
+                        Snackbar(
+                            action = {
+                                TextButton(onClick = { container.restoreBannerMessage.value = null }) {
+                                    Text(stringResource(R.string.ok_label))
+                                }
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("restore_success_banner")
+                        ) {
+                            Text(msg)
                         }
                     }
                 }

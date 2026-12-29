@@ -88,7 +88,8 @@ class RentLedgerViewModelFactory(
 
             modelClass.isAssignableFrom(BackupViewModel::class.java) -> BackupViewModel(
                 backupManager = container.backupManager,
-                systemRepositoryProvider = { container.systemRepository }
+                systemRepositoryProvider = { container.systemRepository },
+                onRestoreSuccess = { message -> container.restoreBannerMessage.value = message }
             ) as T
 
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(
@@ -96,7 +97,7 @@ class RentLedgerViewModelFactory(
                 pinSecurityManager = container.pinSecurityManager,
                 portfolioRepository = container.portfolioRepository,
                 systemRepository = container.systemRepository,
-                demoDataSeeder = container.demoDataSeeder
+                onClearAllBusinessData = { container.clearAllBusinessData() }
             ) as T
 
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

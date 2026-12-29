@@ -463,7 +463,7 @@ object AccountingEngine {
         val entryId = UUID.randomUUID().toString()
         return buildAndValidateEntry(
             entryId = entryId,
-            entryNumber = entryId.take(8),
+            entryNumber = entryNumber,
             transactionDateIso = transactionDateIso,
             referenceNumber = txId.take(8).uppercase(),
             sourceType = sourceType,
@@ -494,7 +494,7 @@ object AccountingEngine {
                     memo = description
                 )
             )
-        ).let { built -> built.copy(entry = built.entry.copy(entryNumber = entryNumber)) }
+        )
     }
 
     fun createExpenseEntry(

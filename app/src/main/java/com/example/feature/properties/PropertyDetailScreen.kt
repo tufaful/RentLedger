@@ -328,9 +328,13 @@ fun PropertyDetailScreen(
             message = stringResource(R.string.archive_property_msg),
             confirmLabel = if (property.isArchived) stringResource(R.string.restore_action) else stringResource(R.string.archive_action),
             onConfirm = {
-                viewModel.archiveProperty(property.id, !property.isArchived)
+                val shouldArchive = !property.isArchived
+                viewModel.archiveProperty(property.id, shouldArchive) { ok, _ ->
+                    if (ok && shouldArchive) {
+                        onBack()
+                    }
+                }
                 showArchiveConfirm = false
-                if (!property.isArchived) onBack()
             },
             onDismiss = { showArchiveConfirm = false }
         )

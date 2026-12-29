@@ -25,7 +25,8 @@ data class BackupUiState(
 
 class BackupViewModel(
     private val backupManager: BackupManager,
-    private val systemRepositoryProvider: () -> SystemRepository
+    private val systemRepositoryProvider: () -> SystemRepository,
+    private val onRestoreSuccess: (String) -> Unit = {}
 ) : ViewModel() {
 
     private val isBusy = MutableStateFlow(false)
@@ -73,8 +74,8 @@ class BackupViewModel(
                 }
             }.onSuccess { rec ->
                 statusMessage.value = LocalizationHelper.localizedMsg(
-                    "Encrypted backup saved (${rec.sizeBytes / 1024} KB, SHA-256 verified).",
-                    "এনক্রিপ্টেড ব্যাকআপ সংরক্ষিত হয়েছে (${rec.sizeBytes / 1024} KB, SHA-256 যাচাইকৃত)।"
+                    "Encrypted backup saved (${maxOf(1L, rec.sizeBytes / 1024)} KB, SHA-256 verified).",
+                    "এনক্রিপ্টেড ব্যাকআপ সংরক্ষিত হয়েছে (${maxOf(1L, rec.sizeBytes / 1024)} KB, SHA-256 যাচাইকৃত)।"
                 )
             }.onFailure {
                 errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Backup export failed", "ব্যাকআপ রপ্তানি ব্যর্থ হয়েছে")
@@ -93,14 +94,18 @@ class BackupViewModel(
                     )
                 input.use { stream ->
                     val record = backupManager.restoreEncryptedBackup(stream, password, fileName)
-                    systemRepositoryProvider().recordBackupHistory(record)
-                    record
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        systemRepositoryProvider().recordBackupHistory(record)
+                        val msg = LocalizationHelper.localizedMsg(
+                            "Backup restored and verified! All accounts and records are reloaded.",
+                            "ব্যাকআপ পুনরুদ্ধার ও যাচাই সম্পন্ন! সকল হিসাব রিলোড হয়েছে।"
+                        )
+                        onRestoreSuccess(msg)
+                        msg
+                    }
                 }
-            }.onSuccess {
-                statusMessage.value = LocalizationHelper.localizedMsg(
-                    "Backup restored and verified! All accounts and records are reloaded.",
-                    "ব্যাকআপ পুনরুদ্ধার ও যাচাই সম্পন্ন! সকল হিসাব রিলোড হয়েছে।"
-                )
+            }.onSuccess { msg ->
+                statusMessage.value = msg
             }.onFailure {
                 errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Restore failed", "পুনরুদ্ধার ব্যর্থ হয়েছে")
             }

@@ -85,8 +85,11 @@ interface BillingDao {
     @Query("SELECT * FROM charges WHERE id = :chargeId")
     suspend fun getChargeById(chargeId: String): ChargeEntity?
 
-    @Query("SELECT * FROM charges WHERE tenancyId = :tenancyId AND billingMonth = :billingMonth AND chargeKey = :chargeKey LIMIT 1")
+    @Query("SELECT * FROM charges WHERE tenancyId = :tenancyId AND billingMonth = :billingMonth AND chargeKey = :chargeKey AND status != 'REVERSED' LIMIT 1")
     suspend fun getChargeByUniqueKey(tenancyId: String, billingMonth: String, chargeKey: String): ChargeEntity?
+
+    @Query("SELECT * FROM charges WHERE tenancyId = :tenancyId AND billingMonth = :billingMonth AND chargeKey = :chargeKey LIMIT 1")
+    suspend fun getAnyChargeByUniqueKey(tenancyId: String, billingMonth: String, chargeKey: String): ChargeEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCharge(charge: ChargeEntity)

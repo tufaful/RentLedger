@@ -11,7 +11,6 @@ import com.example.core.datastore.SettingsDataStore
 import com.example.core.export.ReportExportEngine
 import com.example.core.notifications.ReminderScheduler
 import com.example.core.security.PinSecurityManager
-import com.example.data.demo.DemoDataSeeder
 import com.example.data.repository.AccountingRepositoryImpl
 import com.example.data.repository.BillingRepositoryImpl
 import com.example.data.repository.DepositRepositoryImpl
@@ -30,6 +29,11 @@ import com.example.domain.repository.PaymentRepository
 import com.example.domain.repository.PortfolioRepository
 import com.example.domain.repository.SystemRepository
 import com.example.domain.repository.TenantRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class RentLedgerContainer(private val appContext: Context) {
 
@@ -58,6 +62,7 @@ class RentLedgerContainer(private val appContext: Context) {
     }
 
     val restoreGeneration = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val restoreBannerMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     @Synchronized
     fun reopenDatabase() {
@@ -94,8 +99,7 @@ class RentLedgerContainer(private val appContext: Context) {
         private set
     lateinit var systemRepository: SystemRepository
         private set
-    lateinit var demoDataSeeder: DemoDataSeeder
-        private set
+    private val resetMutex = Mutex()
 
     init {
         initRepositories()
@@ -111,17 +115,17 @@ class RentLedgerContainer(private val appContext: Context) {
         expenseRepository = ExpenseRepositoryImpl(_database, helper)
         accountingRepository = AccountingRepositoryImpl(_database)
         systemRepository = SystemRepositoryImpl(_database)
-        demoDataSeeder = DemoDataSeeder(
-            databaseProvider = { _database },
-            settingsDataStore = settingsDataStore,
-            portfolioRepository = portfolioRepository,
-            tenantRepository = tenantRepository,
-            billingRepository = billingRepository,
-            paymentRepository = paymentRepository,
-            depositRepository = depositRepository,
-            expenseRepository = expenseRepository,
-            accountingRepository = accountingRepository,
-            systemRepository = systemRepository
-        )
+    }
+
+    suspend fun clearAllBusinessData() = resetMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val db = _database
+            db.runInTransaction {
+                db.clearAllTables()
+                RentLedgerDatabase.applyDatabaseConstraintsAndSeed(db.openHelper.writableDatabase)
+            }
+            File(appContext.filesDir, "attachments").deleteRecursively()
+            File(appContext.filesDir, "receipts").deleteRecursively()
+        }
     }
 }

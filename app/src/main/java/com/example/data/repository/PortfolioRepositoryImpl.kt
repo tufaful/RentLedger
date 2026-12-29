@@ -107,6 +107,14 @@ class PortfolioRepositoryImpl(
     override suspend fun archiveProperty(propertyId: String, archived: Boolean) {
         val now = System.currentTimeMillis()
         db.withTransaction {
+            if (archived) {
+                val units = dao.getUnitsForProperty(propertyId)
+                val tenancyDao = db.tenantTenancyDao()
+                val hasActiveTenancy = units.any { tenancyDao.getActiveTenancyForUnit(it.id) != null }
+                if (hasActiveTenancy) {
+                    throw ValidationException("End active tenancies before archiving this property")
+                }
+            }
             dao.setPropertyArchived(propertyId, archived, now)
             helper.logAudit(
                 if (archived) "ARCHIVE" else "RESTORE",

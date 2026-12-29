@@ -71,7 +71,7 @@ class TenantsViewModel(
         Triple(
             allTenants.filter { it.isArchived },
             archToggle,
-            entries.filter { it.entry.sourceType == "ADVANCE_APPLY" && !it.entry.isReversed }
+            entries.filter { it.entry.sourceType in setOf("ADVANCE_ADJUSTMENT", "ADVANCE_APPLY") && !it.entry.isReversed }
         )
     }
 

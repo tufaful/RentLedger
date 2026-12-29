@@ -276,6 +276,7 @@ interface SystemRepository {
     suspend fun markReminderCompleted(id: String)
     suspend fun dismissReminder(id: String)
     fun observeAuditLogs(): Flow<List<AuditLog>>
+    suspend fun pruneAuditLogs(nowMillis: Long = System.currentTimeMillis()) {}
     fun observeBackupHistory(): Flow<List<BackupHistoryItem>>
     suspend fun recordBackupHistory(item: BackupHistoryItem)
 }

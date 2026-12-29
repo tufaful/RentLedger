@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -48,8 +49,10 @@ import com.example.R
 import com.example.core.common.LocalizationHelper
 import com.example.core.datastore.UserSettings
 import com.example.core.security.PinSecurityManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AppLockScreen(
@@ -62,8 +65,10 @@ fun AppLockScreen(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val localizedContext = LocalContext.current
     var enteredPin by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val lockoutRemainingSeconds = ((settings.pinLockoutUntilMillis - nowMillis) / 1000L)
@@ -99,9 +104,9 @@ fun AppLockScreen(
             }
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(host.getString(R.string.unlock_rentledger_title))
-            .setSubtitle(host.getString(R.string.verify_identity_subtitle))
-            .setNegativeButtonText(host.getString(R.string.use_pin))
+            .setTitle(localizedContext.getString(R.string.unlock_rentledger_title))
+            .setSubtitle(localizedContext.getString(R.string.verify_identity_subtitle))
+            .setNegativeButtonText(localizedContext.getString(R.string.use_pin))
             .build()
         prompt.authenticate(info)
     }
@@ -113,18 +118,21 @@ fun AppLockScreen(
     }
 
     fun tryVerify(pin: String) {
-        if (isLockedOut) return
-        if (pinSecurityManager.verifyPin(pin, settings.pinSaltBase64, settings.pinHashBase64)) {
-            isError = false
-            enteredPin = ""
-            scope.launch {
+        if (isLockedOut || isVerifying) return
+        isVerifying = true
+        scope.launch {
+            val matched = withContext(Dispatchers.Default) {
+                pinSecurityManager.verifyPin(pin, settings.pinSaltBase64, settings.pinHashBase64)
+            }
+            isVerifying = false
+            if (matched) {
+                isError = false
+                enteredPin = ""
                 onResetLockout()
                 onUnlocked()
-            }
-        } else {
-            isError = true
-            enteredPin = ""
-            scope.launch {
+            } else {
+                isError = true
+                enteredPin = ""
                 onFailedAttempt()
                 nowMillis = System.currentTimeMillis()
             }
@@ -210,7 +218,7 @@ fun AppLockScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("pin_lockout_text")
                     )
-                } else if (isError || settings.pinFailedAttempts > 0) {
+                } else if (isError) {
                     val remText = LocalizationHelper.toDisplayDigits(
                         attemptsBeforeLock.toString(),
                         settings.bengaliNumerals
@@ -281,7 +289,7 @@ fun AppLockScreen(
                     }
                     FilledTonalButton(
                         onClick = { tryVerify(enteredPin) },
-                        enabled = !isLockedOut && enteredPin.length >= 4,
+                        enabled = !isLockedOut && !isVerifying && enteredPin.length >= 4,
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary

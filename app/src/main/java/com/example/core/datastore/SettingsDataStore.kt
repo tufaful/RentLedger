@@ -33,8 +33,7 @@ data class UserSettings(
     val pinHashBase64: String? = null,
     val pinLength: Int = 6,
     val pinFailedAttempts: Int = 0,
-    val pinLockoutUntilMillis: Long = 0L,
-    val demoSeeded: Boolean = false
+    val pinLockoutUntilMillis: Long = 0L
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -52,7 +51,6 @@ class SettingsDataStore(private val context: Context) {
         val PIN_LENGTH = intPreferencesKey("pin_length")
         val PIN_FAILED_ATTEMPTS = intPreferencesKey("pin_failed_attempts")
         val PIN_LOCKOUT_UNTIL = longPreferencesKey("pin_lockout_until")
-        val DEMO_SEEDED = booleanPreferencesKey("demo_seeded")
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
@@ -71,8 +69,7 @@ class SettingsDataStore(private val context: Context) {
             pinHashBase64 = prefs[Keys.PIN_HASH],
             pinLength = (prefs[Keys.PIN_LENGTH] ?: 6).coerceIn(4, 8),
             pinFailedAttempts = prefs[Keys.PIN_FAILED_ATTEMPTS] ?: 0,
-            pinLockoutUntilMillis = prefs[Keys.PIN_LOCKOUT_UNTIL] ?: 0L,
-            demoSeeded = prefs[Keys.DEMO_SEEDED] ?: false
+            pinLockoutUntilMillis = prefs[Keys.PIN_LOCKOUT_UNTIL] ?: 0L
         )
     }
 
@@ -144,9 +141,5 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setBiometricEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.BIOMETRIC_ENABLED] = enabled }
-    }
-
-    suspend fun setDemoSeeded(seeded: Boolean) {
-        context.settingsDataStore.edit { it[Keys.DEMO_SEEDED] = seeded }
     }
 }

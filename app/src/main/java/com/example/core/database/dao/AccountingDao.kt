@@ -39,7 +39,7 @@ interface AccountingDao {
     @Query("SELECT * FROM journal_entries WHERE id = :entryId")
     suspend fun getJournalEntryById(entryId: String): JournalEntryEntity?
 
-    @Query("SELECT * FROM journal_entries WHERE sourceType = 'ADVANCE_APPLY' AND isReversed = 0 ORDER BY transactionDateIso DESC, createdAt DESC")
+    @Query("SELECT * FROM journal_entries WHERE sourceType IN ('ADVANCE_ADJUSTMENT', 'ADVANCE_APPLY') AND isReversed = 0 ORDER BY transactionDateIso DESC, createdAt DESC")
     fun observeActiveAdvanceApplications(): Flow<List<JournalEntryEntity>>
 
     @Query(

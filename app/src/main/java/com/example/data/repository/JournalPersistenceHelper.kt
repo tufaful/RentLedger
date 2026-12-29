@@ -70,6 +70,7 @@ class JournalPersistenceHelper(private val db: RentLedgerDatabase) {
     }
 
     suspend fun logAudit(action: String, entityType: String, entityId: String, details: String) {
+        val now = System.currentTimeMillis()
         val safeDetails = details.replace("\"", "'")
         systemDao.insertAuditLog(
             AuditLogEntity(
@@ -78,8 +79,16 @@ class JournalPersistenceHelper(private val db: RentLedgerDatabase) {
                 entityType = entityType,
                 entityId = entityId,
                 detailsJson = """{"summary":"$safeDetails"}""",
-                createdAt = System.currentTimeMillis()
+                createdAt = now
             )
         )
+        systemDao.deleteExpiredAuditLogs(now - AUDIT_RETENTION_MS)
+        systemDao.trimAuditLogsToMax(AUDIT_MAX_LOGS)
+    }
+
+    companion object {
+        const val AUDIT_RETENTION_DAYS = 7L
+        const val AUDIT_RETENTION_MS = AUDIT_RETENTION_DAYS * 24L * 60L * 60L * 1000L
+        const val AUDIT_MAX_LOGS = 100
     }
 }

@@ -23,8 +23,17 @@ interface SystemDao {
     @Query("SELECT * FROM reminders WHERE isDismissed = 0 ORDER BY isCompleted ASC, targetDateIso ASC")
     fun observeActiveReminders(): Flow<List<ReminderEntity>>
 
+    @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
+    suspend fun getReminderById(id: String): ReminderEntity?
+
+    @Query("SELECT * FROM reminders")
+    suspend fun getAllReminders(): List<ReminderEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReminder(reminder: ReminderEntity)
+
+    @Query("DELETE FROM reminders WHERE id = :id")
+    suspend fun deleteReminderById(id: String)
 
     @Query("UPDATE reminders SET isCompleted = 1 WHERE id = :id")
     suspend fun markReminderCompleted(id: String)
@@ -35,8 +44,14 @@ interface SystemDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAuditLog(log: AuditLogEntity)
 
-    @Query("SELECT * FROM audit_logs ORDER BY createdAt DESC LIMIT :limit")
-    fun observeAuditLogs(limit: Int = 100): Flow<List<AuditLogEntity>>
+    @Query("SELECT * FROM audit_logs WHERE createdAt >= :minCreatedAt ORDER BY createdAt DESC LIMIT :limit")
+    fun observeAuditLogs(minCreatedAt: Long, limit: Int = 100): Flow<List<AuditLogEntity>>
+
+    @Query("DELETE FROM audit_logs WHERE createdAt < :cutoffMillis")
+    suspend fun deleteExpiredAuditLogs(cutoffMillis: Long)
+
+    @Query("DELETE FROM audit_logs WHERE id NOT IN (SELECT id FROM audit_logs ORDER BY createdAt DESC LIMIT :maxLogs)")
+    suspend fun trimAuditLogsToMax(maxLogs: Int = 100)
 
     @Query("SELECT * FROM app_settings")
     fun observeAppSettings(): Flow<List<AppSettingEntity>>

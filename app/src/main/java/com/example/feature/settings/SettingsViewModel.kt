@@ -9,17 +9,18 @@ import com.example.core.datastore.UserSettings
 import com.example.core.designsystem.AppTheme
 import com.example.core.designsystem.ThemeMode
 import com.example.core.security.PinSecurityManager
-import com.example.data.demo.DemoDataSeeder
 import com.example.domain.model.AuditLog
 import com.example.domain.model.OwnerProfile
 import com.example.domain.repository.PortfolioRepository
 import com.example.domain.repository.SystemRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
@@ -35,7 +36,7 @@ class SettingsViewModel(
     private val pinSecurityManager: PinSecurityManager,
     private val portfolioRepository: PortfolioRepository,
     systemRepository: SystemRepository,
-    private val demoDataSeeder: DemoDataSeeder
+    private val onClearAllBusinessData: suspend () -> Unit
 ) : ViewModel() {
 
     private val isBusy = MutableStateFlow(false)
@@ -64,9 +65,14 @@ class SettingsViewModel(
 
     private fun isBn(): Boolean = uiState.value.settings.language == AppLanguage.BENGALI
 
-    fun verifyCurrentPin(pin: String): Boolean {
+    fun verifyCurrentPinAsync(pin: String, onResult: (Boolean) -> Unit) {
         val s = uiState.value.settings
-        return pinSecurityManager.verifyPin(pin, s.pinSaltBase64, s.pinHashBase64)
+        viewModelScope.launch {
+            val matched = withContext(Dispatchers.Default) {
+                pinSecurityManager.verifyPin(pin, s.pinSaltBase64, s.pinHashBase64)
+            }
+            onResult(matched)
+        }
     }
 
     fun saveOwnerProfile(name: String, phone: String, email: String, business: String, address: String) {
@@ -114,7 +120,9 @@ class SettingsViewModel(
     fun setupPin(pin: String) {
         viewModelScope.launch {
             runCatching {
-                val (salt, hash) = pinSecurityManager.hashPin(pin)
+                val (salt, hash) = withContext(Dispatchers.Default) {
+                    pinSecurityManager.hashPin(pin)
+                }
                 settingsDataStore.savePinCredentials(salt, hash, pin.length)
             }.onSuccess {
                 statusMessage.value = LocalizationHelper.localizedMsg("App PIN lock updated.", "অ্যাপ পিন লক সংরক্ষিত হয়েছে।", isBn())
@@ -137,33 +145,13 @@ class SettingsViewModel(
         }
     }
 
-    fun resetDemoData() {
-        if (isBusy.value) return
-        viewModelScope.launch {
-            isBusy.value = true
-            clearMessages()
-            runCatching {
-                demoDataSeeder.resetToDemoData()
-            }.onSuccess {
-                statusMessage.value = LocalizationHelper.localizedMsg(
-                    "Realistic demo portfolio loaded and balanced.",
-                    "বাস্তবসম্মত ডেমো ডেটা লোড ও ব্যালেন্স সম্পন্ন হয়েছে।",
-                    isBn()
-                )
-            }.onFailure {
-                errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Failed to reset demo data", "ডেমো ডেটা রিসেট করা যায়নি", isBn())
-            }
-            isBusy.value = false
-        }
-    }
-
     fun clearAllBusinessData() {
         if (isBusy.value) return
         viewModelScope.launch {
             isBusy.value = true
             clearMessages()
             runCatching {
-                demoDataSeeder.clearAllBusinessData()
+                onClearAllBusinessData()
             }.onSuccess {
                 statusMessage.value = LocalizationHelper.localizedMsg(
                     "All business data cleared. Chart of Accounts preserved.",

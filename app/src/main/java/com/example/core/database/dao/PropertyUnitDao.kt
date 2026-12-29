@@ -46,6 +46,9 @@ interface PropertyUnitDao {
     @Query("SELECT * FROM units WHERE propertyId = :propertyId AND status != 'ARCHIVED' ORDER BY unitNumber ASC")
     fun observeUnitsForProperty(propertyId: String): Flow<List<UnitEntity>>
 
+    @Query("SELECT * FROM units WHERE propertyId = :propertyId AND status != 'ARCHIVED' ORDER BY unitNumber ASC")
+    suspend fun getUnitsForProperty(propertyId: String): List<UnitEntity>
+
     @Query("SELECT * FROM units ORDER BY unitNumber ASC")
     fun observeAllUnits(): Flow<List<UnitEntity>>
 

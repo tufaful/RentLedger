@@ -309,7 +309,7 @@ class PaymentRepositoryImpl(
         return db.withTransaction {
             val entry = accountingDao.getJournalEntryById(journalEntryId)
                 ?: throw ValidationException("Advance application entry not found")
-            if (entry.sourceType != "ADVANCE_APPLY" || entry.isReversed) {
+            if (entry.sourceType !in setOf("ADVANCE_ADJUSTMENT", "ADVANCE_APPLY") || entry.isReversed) {
                 throw ValidationException("This advance application cannot be reversed")
             }
             val lines = accountingDao.getLinesForEntry(entry.id)

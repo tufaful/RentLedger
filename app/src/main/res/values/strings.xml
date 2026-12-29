@@ -93,14 +93,13 @@
     <string name="biometric_unlock">Biometric Unlock</string>
     <string name="biometric_desc">Use fingerprint or face to unlock</string>
     <string name="immutable_audit_log">Activity History</string>
-    <string name="audit_log_subtitle">recent changes &amp; events</string>
+    <string name="audit_log_subtitle">recent changes (last 7 days, max 100)</string>
     <string name="view">View</string>
-    <string name="demo_reset_title">Demo Data &amp; Reset</string>
-    <string name="demo_reset_desc">Try a sample multi-property portfolio or clear all records to start fresh.</string>
-    <string name="reset_demo_data">Load Demo Data</string>
+    <string name="data_reset_title">Clear Data</string>
+    <string name="data_reset_desc">Permanently remove all properties, tenants, bills, payments, and ledger entries to start with a blank ledger.</string>
     <string name="clear_all_data">Clear All Data</string>
     <string name="about_license">About RentLedger</string>
-    <string name="about_subtitle">Version 1.0.0 • By Tufaful Ambia</string>
+    <string name="about_subtitle">By Tufaful Ambia</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="full_name_required">Full Name*</string>
@@ -110,14 +109,10 @@
     <string name="office_address">Office Address</string>
     <string name="set_pin_title">Set App Lock PIN</string>
     <string name="pin_hint">4 to 8 digits</string>
-    <string name="reset_demo_confirm_title">Reset to Demo Portfolio?</string>
-    <string name="reset_demo_confirm_msg">This replaces all current properties, tenants, bills, payments, deposits, expenses, and journal entries with the sample Bangladesh rental portfolio (3 properties, 7 units, 6 tenants, 3 months of balanced transactions).</string>
-    <string name="load_demo_data">Load Demo Data</string>
     <string name="clear_business_confirm_title">Clear All Business Data?</string>
     <string name="clear_business_confirm_msg">This permanently deletes all properties, units, tenants, charges, payments, deposits, expenses, and journal entries on this device so you can start with a blank ledger. Consider exporting a .rledger backup first.</string>
     <string name="clear_all">Clear All</string>
     <string name="about_body" formatted="false">RentLedger is an open-source, 100% offline-first rental management and double-entry accounting application licensed under Apache License 2.0.\n\nAll financial records use integer poisha arithmetic (1 BDT = 100 poisha) with balanced Debit == Credit journal entries.</string>
-    <string name="about_version_badge">Version 1.0.0</string>
     <string name="developer_credit_title">Developer Credit</string>
     <string name="developer_name_label">Developed by</string>
     <string name="developer_name">Tufaful Ambia</string>
@@ -606,4 +601,6 @@
     <string name="tap_bar_hint">Tap a month bar to see exact amounts</string>
     <string name="tap_to_collect_hint">Tap to collect</string>
     <string name="tap_to_add_expense_hint">Tap to add</string>
+    <string name="end_tenancy_unsettled_deposit_warning">Security deposit held: %1$s. Refund or settle it under Security Deposits.</string>
+    <string name="end_tenancy_unsettled_due_warning">Unpaid dues remaining: %1$s. You can still collect them after ending the agreement.</string>
 </resources>

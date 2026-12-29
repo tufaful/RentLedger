@@ -45,6 +45,25 @@ class SystemRepositoryImpl(
         val tenants = tenancyDao.observeAllTenants().first().associateBy { it.id }
         val charges = billingDao.observeAllCharges().first()
 
+        val activeAutomatedIds = mutableSetOf<String>()
+
+        suspend fun upsertAutomatedReminder(reminder: ReminderEntity) {
+            activeAutomatedIds += reminder.id
+            val existing = systemDao.getReminderById(reminder.id)
+            if (existing != null) {
+                // Preserve user's dismissed/completed choice while refreshing localized message & totals.
+                systemDao.insertReminder(
+                    reminder.copy(
+                        isCompleted = existing.isCompleted,
+                        isDismissed = existing.isDismissed,
+                        createdAt = existing.createdAt
+                    )
+                )
+            } else {
+                systemDao.insertReminder(reminder)
+            }
+        }
+
         // 1. Overdue rent charges
         val overdueByTenant = charges.filter {
             it.status in listOf("UNPAID", "PARTIAL") &&
@@ -57,7 +76,7 @@ class SystemRepositoryImpl(
             val tenantName = tenants[tenantId]?.fullName ?: if (isBengali) "ভাড়াটিয়া" else "Tenant"
             val countStr = LocalizationHelper.toDisplayDigits(overdueList.size.toString(), bengaliNumerals)
             val amtStr = MoneyFormatter.formatBdt(totalDue, bengaliNumerals = bengaliNumerals)
-            systemDao.insertReminder(
+            upsertAutomatedReminder(
                 ReminderEntity(
                     id = "rem_due_$tenantId",
                     reminderType = ReminderType.DUE.name,
@@ -95,7 +114,7 @@ class SystemRepositoryImpl(
                 bengaliNumerals = bengaliNumerals
             )
             val countStr = LocalizationHelper.toDisplayDigits(unbilledCount.toString(), bengaliNumerals)
-            systemDao.insertReminder(
+            upsertAutomatedReminder(
                 ReminderEntity(
                     id = "rem_monthly_$billingMonth",
                     reminderType = ReminderType.MONTHLY_RENT.name,
@@ -130,7 +149,7 @@ class SystemRepositoryImpl(
                     isBengali = isBengali,
                     bengaliNumerals = bengaliNumerals
                 )
-                systemDao.insertReminder(
+                upsertAutomatedReminder(
                     ReminderEntity(
                         id = "rem_exp_${tenancy.id}",
                         reminderType = ReminderType.AGREEMENT_EXPIRY.name,
@@ -150,6 +169,17 @@ class SystemRepositoryImpl(
                 )
             }
         }
+
+        // 4. Remove stale automated reminders whose condition is now resolved
+        val allExisting = systemDao.getAllReminders()
+        for (existing in allExisting) {
+            val isAutomated = existing.id.startsWith("rem_due_") ||
+                existing.id.startsWith("rem_monthly_") ||
+                existing.id.startsWith("rem_exp_")
+            if (isAutomated && existing.id !in activeAutomatedIds) {
+                systemDao.deleteReminderById(existing.id)
+            }
+        }
     }
 
     override suspend fun markReminderCompleted(id: String) {
@@ -160,8 +190,18 @@ class SystemRepositoryImpl(
         systemDao.dismissReminder(id)
     }
 
-    override fun observeAuditLogs(): Flow<List<AuditLog>> =
-        systemDao.observeAuditLogs(100).map { list -> list.map { it.toDomain() } }
+    override fun observeAuditLogs(): Flow<List<AuditLog>> {
+        val minCreatedAt = System.currentTimeMillis() - JournalPersistenceHelper.AUDIT_RETENTION_MS
+        return systemDao.observeAuditLogs(
+            minCreatedAt = minCreatedAt,
+            limit = JournalPersistenceHelper.AUDIT_MAX_LOGS
+        ).map { list -> list.map { it.toDomain() } }
+    }
+
+    override suspend fun pruneAuditLogs(nowMillis: Long) {
+        systemDao.deleteExpiredAuditLogs(nowMillis - JournalPersistenceHelper.AUDIT_RETENTION_MS)
+        systemDao.trimAuditLogsToMax(JournalPersistenceHelper.AUDIT_MAX_LOGS)
+    }
 
     override fun observeBackupHistory(): Flow<List<BackupHistoryItem>> =
         systemDao.observeBackupHistory().map { list -> list.map { it.toDomain() } }

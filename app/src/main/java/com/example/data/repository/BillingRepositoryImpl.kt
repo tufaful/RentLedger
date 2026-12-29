@@ -101,15 +101,25 @@ class BillingRepositoryImpl(
         openingReading: Long?,
         baselineMonth: String
     ): UtilityMeter {
-        val meter = saveUtilityMeter(unitId, utilityTypeId, meterNumber, ratePoishaPerUnit)
-        if (openingReading != null && openingReading > 0L) {
-            db.withTransaction {
+        return db.withTransaction {
+            val existing = dao.getMeter(unitId, utilityTypeId)
+            val entity = UtilityMeterEntity(
+                id = existing?.id ?: UUID.randomUUID().toString(),
+                unitId = unitId,
+                utilityTypeId = utilityTypeId,
+                meterNumber = meterNumber.trim().ifBlank { "M-${unitId.take(4)}" },
+                ratePoishaPerUnit = ratePoishaPerUnit,
+                isActive = true,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis()
+            )
+            if (existing == null) dao.insertMeter(entity) else dao.updateMeter(entity)
+            if (openingReading != null && openingReading > 0L) {
                 val prevMonth = DateUtil.previousBillingMonth(baselineMonth, 1)
-                val existingPrev = dao.getPreviousReading(meter.id, baselineMonth)
+                val existingPrev = dao.getPreviousReading(entity.id, baselineMonth)
                 if (existingPrev == null) {
                     val baseline = UtilityReadingEntity(
                         id = UUID.randomUUID().toString(),
-                        meterId = meter.id,
+                        meterId = entity.id,
                         billingMonth = prevMonth,
                         previousReading = openingReading,
                         currentReading = openingReading,
@@ -124,13 +134,13 @@ class BillingRepositoryImpl(
                     helper.logAudit(
                         "UTILITY_METER_BASELINE",
                         "UTILITY_METER",
-                        meter.id,
-                        "Opening reading $openingReading saved for ${meter.meterNumber}"
+                        entity.id,
+                        "Opening reading $openingReading saved for ${entity.meterNumber}"
                     )
                 }
             }
+            entity.toDomain()
         }
-        return meter
     }
 
     override fun observeReadingsForMonth(billingMonth: String): Flow<List<UtilityReading>> =
@@ -172,6 +182,7 @@ class BillingRepositoryImpl(
             if (dao.getChargeByUniqueKey(activeTenancy.id, billingMonth, chargeKey) != null) {
                 throw DuplicateBillingException(activeTenancy.id, billingMonth, chargeKey)
             }
+            releaseReversedChargeKeyIfPresent(activeTenancy.id, billingMonth, chargeKey, now)
 
             var createdChargeId: String? = null
             if (computedAmountPoisha > 0L) {
@@ -278,6 +289,7 @@ class BillingRepositoryImpl(
 
                 val existing = dao.getChargeByUniqueKey(tenancy.id, billingMonth, "RENT")
                 if (existing != null) continue // Idempotent skip
+                releaseReversedChargeKeyIfPresent(tenancy.id, billingMonth, "RENT", now)
 
                 val dueDate = DateUtil.dueDateForMonth(billingMonth, tenancy.dueDay)
                 val rentTerm = tenancyDao.getEffectiveRentTerm(tenancy.id, dueDate)
@@ -361,10 +373,11 @@ class BillingRepositoryImpl(
                 ChargeType.RENT -> "RENT"
                 else -> "MANUAL:${UUID.randomUUID().toString().take(8)}"
             }
-            if (chargeType == ChargeType.RENT &&
-                dao.getChargeByUniqueKey(tenancyId, billingMonth, chargeKey) != null
-            ) {
-                throw DuplicateBillingException(tenancyId, billingMonth, chargeKey)
+            if (chargeType == ChargeType.RENT) {
+                if (dao.getChargeByUniqueKey(tenancyId, billingMonth, chargeKey) != null) {
+                    throw DuplicateBillingException(tenancyId, billingMonth, chargeKey)
+                }
+                releaseReversedChargeKeyIfPresent(tenancyId, billingMonth, chargeKey, now)
             }
 
             val chargeId = UUID.randomUUID().toString()
@@ -511,8 +524,14 @@ class BillingRepositoryImpl(
                 reason = cleanReason,
                 now = now
             )
+            val releasedKey = if (!charge.chargeKey.contains(":REV:")) {
+                "${charge.chargeKey}:REV:${charge.id.take(8)}"
+            } else {
+                charge.chargeKey
+            }
             dao.updateCharge(
                 charge.copy(
+                    chargeKey = releasedKey,
                     status = ChargeStatus.REVERSED.name,
                     updatedAt = now
                 )
@@ -524,6 +543,23 @@ class BillingRepositoryImpl(
             }
             helper.logAudit("CHARGE_REVERSE", "CHARGE", chargeId, "$cleanReason (${charge.description})")
             reversal.entry.id
+        }
+    }
+
+    private suspend fun releaseReversedChargeKeyIfPresent(
+        tenancyId: String,
+        billingMonth: String,
+        chargeKey: String,
+        now: Long
+    ) {
+        val legacyReversed = dao.getAnyChargeByUniqueKey(tenancyId, billingMonth, chargeKey)
+        if (legacyReversed != null && legacyReversed.status == ChargeStatus.REVERSED.name) {
+            dao.updateCharge(
+                legacyReversed.copy(
+                    chargeKey = "${legacyReversed.chargeKey}:REV:${legacyReversed.id.take(8)}",
+                    updatedAt = now
+                )
+            )
         }
     }
 }

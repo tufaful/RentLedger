@@ -1,6 +1,8 @@
 package com.example.feature.backup
 
+import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +73,7 @@ fun BackupRestoreScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var exportPassword by rememberSaveable { mutableStateOf("") }
+    var exportPassword by remember { mutableStateOf("") }
     var showExportPasswordDialog by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -358,7 +360,8 @@ fun BackupRestoreScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.restoreBackup(context, uri, restorePass, uri.lastPathSegment ?: "backup.rledger")
+                        val fileName = resolveDisplayName(context, uri)
+                        viewModel.restoreBackup(context, uri, restorePass, fileName)
                         pendingRestoreUri = null
                     },
                     enabled = restorePass.isNotBlank(),
@@ -370,4 +373,23 @@ fun BackupRestoreScreen(
             dismissButton = { TextButton(onClick = { pendingRestoreUri = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
+}
+
+private fun resolveDisplayName(context: Context, uri: Uri): String {
+    return runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx)?.takeIf { it.isNotBlank() } else null
+            } else {
+                null
+            }
+        }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "backup.rledger"
 }

@@ -130,11 +130,24 @@ class PropertiesViewModel(
         }
     }
 
-    fun archiveProperty(propertyId: String, archived: Boolean) {
+    fun archiveProperty(
+        propertyId: String,
+        archived: Boolean,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             runCatching {
                 portfolioRepository.archiveProperty(propertyId, archived)
-            }.onFailure { errorMessage.value = it.message }
+            }.onSuccess {
+                onResult(true, null)
+            }.onFailure {
+                val msg = it.message ?: LocalizationHelper.localizedMsg(
+                    "Unable to update property status",
+                    "প্রপার্টির অবস্থা পরিবর্তন করা যায়নি"
+                )
+                errorMessage.value = msg
+                onResult(false, msg)
+            }
         }
     }
 

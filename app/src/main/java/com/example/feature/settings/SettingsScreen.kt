@@ -97,7 +97,6 @@ import com.example.core.designsystem.ledgerScaffoldContainerColor
 private enum class PendingPinProtectedAction {
     DISABLE_PIN,
     CHANGE_PIN,
-    RESET_DEMO,
     CLEAR_ALL
 }
 
@@ -115,7 +114,6 @@ fun SettingsScreen(
     var showPinDialog by remember { mutableStateOf(false) }
     var showAuditDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
-    var showResetDemoDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
     var pendingPinAction by remember { mutableStateOf<PendingPinProtectedAction?>(null) }
     var pinVerifyError by remember { mutableStateOf<String?>(null) }
@@ -461,55 +459,33 @@ fun SettingsScreen(
 
                 item {
                     LedgerCard {
-                        Text(stringResource(R.string.demo_reset_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.data_reset_title), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            stringResource(R.string.demo_reset_desc),
+                            stringResource(R.string.data_reset_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        OutlinedButton(
+                            onClick = {
+                                if (state.settings.pinEnabled) {
+                                    pinVerifyError = null
+                                    pendingPinAction = PendingPinProtectedAction.CLEAR_ALL
+                                } else {
+                                    showClearDataDialog = true
+                                }
+                            },
+                            enabled = !state.isBusy,
+                            shape = MaterialTheme.shapes.small,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("clear_business_data_button")
                         ) {
-                            Button(
-                                onClick = {
-                                    if (state.settings.pinEnabled) {
-                                        pinVerifyError = null
-                                        pendingPinAction = PendingPinProtectedAction.RESET_DEMO
-                                    } else {
-                                        showResetDemoDialog = true
-                                    }
-                                },
-                                enabled = !state.isBusy,
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("reset_demo_data_button")
-                            ) {
-                                Text(stringResource(R.string.reset_demo_data))
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    if (state.settings.pinEnabled) {
-                                        pinVerifyError = null
-                                        pendingPinAction = PendingPinProtectedAction.CLEAR_ALL
-                                    } else {
-                                        showClearDataDialog = true
-                                    }
-                                },
-                                enabled = !state.isBusy,
-                                shape = MaterialTheme.shapes.small,
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("clear_business_data_button")
-                            ) {
-                                Text(stringResource(R.string.clear_all_data))
-                            }
+                            Text(stringResource(R.string.clear_all_data))
                         }
                     }
                 }
@@ -549,7 +525,6 @@ fun SettingsScreen(
         val title = when (action) {
             PendingPinProtectedAction.DISABLE_PIN -> stringResource(R.string.disable)
             PendingPinProtectedAction.CHANGE_PIN -> stringResource(R.string.change_pin)
-            PendingPinProtectedAction.RESET_DEMO -> stringResource(R.string.reset_demo_confirm_title)
             PendingPinProtectedAction.CLEAR_ALL -> stringResource(R.string.clear_business_confirm_title)
         }
         val message = when (action) {
@@ -563,7 +538,6 @@ fun SettingsScreen(
                 "নতুন পিন সেট করতে আপনার বর্তমান পিন লিখুন।",
                 isBengali
             )
-            PendingPinProtectedAction.RESET_DEMO -> stringResource(R.string.reset_demo_confirm_msg)
             PendingPinProtectedAction.CLEAR_ALL -> stringResource(R.string.clear_business_confirm_msg)
         }
         PinVerificationDialog(
@@ -572,17 +546,18 @@ fun SettingsScreen(
             confirmLabel = stringResource(R.string.ok_label),
             errorText = pinVerifyError,
             onConfirm = { enteredPin ->
-                if (viewModel.verifyCurrentPin(enteredPin)) {
-                    pinVerifyError = null
-                    pendingPinAction = null
-                    when (action) {
-                        PendingPinProtectedAction.DISABLE_PIN -> viewModel.disablePin()
-                        PendingPinProtectedAction.CHANGE_PIN -> showPinDialog = true
-                        PendingPinProtectedAction.RESET_DEMO -> showResetDemoDialog = true
-                        PendingPinProtectedAction.CLEAR_ALL -> showClearDataDialog = true
+                viewModel.verifyCurrentPinAsync(enteredPin) { matched ->
+                    if (matched) {
+                        pinVerifyError = null
+                        pendingPinAction = null
+                        when (action) {
+                            PendingPinProtectedAction.DISABLE_PIN -> viewModel.disablePin()
+                            PendingPinProtectedAction.CHANGE_PIN -> showPinDialog = true
+                            PendingPinProtectedAction.CLEAR_ALL -> showClearDataDialog = true
+                        }
+                    } else {
+                        pinVerifyError = incorrectPinMsg
                     }
-                } else {
-                    pinVerifyError = incorrectPinMsg
                 }
             },
             onDismiss = {
@@ -714,35 +689,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showResetDemoDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetDemoDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
-            title = { Text(stringResource(R.string.reset_demo_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(R.string.reset_demo_confirm_msg),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetDemoDialog = false
-                        viewModel.resetDemoData()
-                    },
-                    modifier = Modifier.testTag("confirm_reset_demo_button")
-                ) {
-                    Text(stringResource(R.string.load_demo_data))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetDemoDialog = false }) { Text(stringResource(R.string.cancel)) }
-            }
-        )
-    }
-
     if (showClearDataDialog) {
         AlertDialog(
             onDismissRequest = { showClearDataDialog = false },
@@ -785,14 +731,7 @@ fun SettingsScreen(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
             title = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        text = stringResource(R.string.about_version_badge),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
             },
             text = {
                 Column(

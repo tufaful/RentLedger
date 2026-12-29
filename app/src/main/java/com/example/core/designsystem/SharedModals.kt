@@ -271,7 +271,7 @@ fun SecretOutlinedTextField(
 
 /**
  * Reusable dialog to verify the user's current App Lock PIN before sensitive actions
- * (disabling PIN, changing PIN, resetting demo data, or clearing all business data).
+ * (disabling PIN, changing PIN, or clearing all business data).
  */
 @Composable
 fun PinVerificationDialog(

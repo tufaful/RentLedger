@@ -149,7 +149,11 @@ object DateUtil {
 
     fun daysBetween(startIso: String, endIso: String): Long? {
         return try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val utc = java.util.TimeZone.getTimeZone("UTC")
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = utc
+                isLenient = false
+            }
             val d1 = sdf.parse(startIso)?.time ?: return null
             val d2 = sdf.parse(endIso)?.time ?: return null
             (d2 - d1) / (1000L * 60 * 60 * 24)

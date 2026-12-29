@@ -62,7 +62,8 @@ class DepositRepositoryImpl(
         val now = System.currentTimeMillis()
         return db.withTransaction {
             val deposit = getOrCreateDeposit(tenancyId, now)
-            val tenancy = tenancyDao.getTenancyById(tenancyId)!!
+            val tenancy = tenancyDao.getTenancyById(tenancyId)
+                ?: throw ValidationException("Tenancy not found")
             val unit = unitDao.getUnitById(tenancy.unitId)
             val txType = if (deposit.heldBalancePoisha == 0L) DepositTxType.RECEIVE else DepositTxType.ADDITIONAL
             val txId = UUID.randomUUID().toString()
@@ -198,7 +199,8 @@ class DepositRepositoryImpl(
             if (amountPoisha > deposit.heldBalancePoisha) {
                 throw InsufficientDepositBalanceException(deposit.heldBalancePoisha, amountPoisha)
             }
-            val tenancy = tenancyDao.getTenancyById(tenancyId)!!
+            val tenancy = tenancyDao.getTenancyById(tenancyId)
+                ?: throw ValidationException("Tenancy not found")
             val unit = unitDao.getUnitById(tenancy.unitId)
             val txId = UUID.randomUUID().toString()
             val liabilityAcc = helper.requireAccountByCode(AccountingEngine.AccountCodes.SECURITY_DEPOSIT_LIABILITY)
@@ -261,7 +263,8 @@ class DepositRepositoryImpl(
             if (refundAmount > deposit.heldBalancePoisha) {
                 throw InsufficientDepositBalanceException(deposit.heldBalancePoisha, refundAmount)
             }
-            val tenancy = tenancyDao.getTenancyById(tenancyId)!!
+            val tenancy = tenancyDao.getTenancyById(tenancyId)
+                ?: throw ValidationException("Tenancy not found")
             val unit = unitDao.getUnitById(tenancy.unitId)
             val txId = UUID.randomUUID().toString()
             val liabilityAcc = helper.requireAccountByCode(AccountingEngine.AccountCodes.SECURITY_DEPOSIT_LIABILITY)

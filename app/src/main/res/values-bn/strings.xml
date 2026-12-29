@@ -93,14 +93,13 @@
     <string name="biometric_unlock">বায়োমেট্রিক আনলক</string>
     <string name="biometric_desc">ফিঙ্গারপ্রিন্ট বা ফেস দিয়ে অ্যাপ খুলুন</string>
     <string name="immutable_audit_log">কাজের ইতিহাস</string>
-    <string name="audit_log_subtitle">টি সাম্প্রতিক কার্যক্রম</string>
+    <string name="audit_log_subtitle">টি সাম্প্রতিক কার্যক্রম (৭ দিন, সর্বোচ্চ ১০০টি)</string>
     <string name="view">দেখুন</string>
-    <string name="demo_reset_title">ডেমো ডাটা ও রিসেট</string>
-    <string name="demo_reset_desc">নমুনা পোর্টফোলিও দেখে নিন অথবা নতুন করে শুরু করতে সব তথ্য মুছে ফেলুন।</string>
-    <string name="reset_demo_data">ডেমো ডাটা লোড করুন</string>
+    <string name="data_reset_title">ডাটা রিসেট</string>
+    <string name="data_reset_desc">নতুন করে খালি হিসাব শুরু করতে সব প্রপার্টি, ভাড়াটিয়া, বিল, পেমেন্ট ও খতিয়ানের তথ্য স্থায়ীভাবে মুছে ফেলুন।</string>
     <string name="clear_all_data">সব ডাটা মুছুন</string>
     <string name="about_license">রেন্টলেজার সম্পর্কে</string>
-    <string name="about_subtitle">সংস্করণ ১.০.০ • Tufaful Ambia</string>
+    <string name="about_subtitle">নির্মাতা: Tufaful Ambia</string>
     <string name="save">সংরক্ষণ</string>
     <string name="cancel">বাতিল</string>
     <string name="full_name_required">পূর্ণ নাম*</string>
@@ -110,14 +109,10 @@
     <string name="office_address">অফিসের ঠিকানা</string>
     <string name="set_pin_title">অ্যাপ লক পিন সেট করুন</string>
     <string name="pin_hint">৪ থেকে ৮ ডিজিট</string>
-    <string name="reset_demo_confirm_title">ডেমো পোর্টফোলিওতে ফিরে যাবেন?</string>
-    <string name="reset_demo_confirm_msg">এটি বর্তমানের সব প্রপার্টি, ভাড়াটিয়া, বিল, পেমেন্ট, জামানত ও খতিয়ানের এন্ট্রি মুছে ডেমো ডাটা সেট করবে।</string>
-    <string name="load_demo_data">ডেমো ডাটা সেট করুন</string>
     <string name="clear_business_confirm_title">সব ব্যবসায়িক ডাটা মুছে ফেলবেন?</string>
     <string name="clear_business_confirm_msg">এটি এই ডিভাইসের সব প্রপার্টি, ভাড়াটিয়া ও লেনদেন স্থায়ীভাবে মুছে ফেলবে। নিরাপদ রাখতে আগে ব্যাকআপ করে নিতে পারেন।</string>
     <string name="clear_all">সব মুছুন</string>
     <string name="about_body" formatted="false">রেন্টলেজার একটি ওপেন সোর্স, ১০০% অফলাইন রেন্টাল ম্যানেজমেন্ট এবং ডাবল-এন্ট্রি অ্যাকাউন্টিং অ্যাপ্লিকেশন (Apache License 2.0)।\n\nসকল আর্থিক হিসাব পয়সা নিখুঁত (১ টাকা = ১০০ পয়সা) এবং ডেবিট == ক্রেডিট নিশ্চিত করে।</string>
-    <string name="about_version_badge">সংস্করণ ১.০.০</string>
     <string name="developer_credit_title">নির্মাতার পরিচিতি</string>
     <string name="developer_name_label">নির্মাতা</string>
     <string name="developer_name">Tufaful Ambia</string>
@@ -604,4 +599,6 @@
     <string name="tap_bar_hint">সঠিক টাকার অঙ্ক দেখতে যেকোনো মাসের বারে ট্যাপ করুন</string>
     <string name="tap_to_collect_hint">আদায় করতে ট্যাপ করুন</string>
     <string name="tap_to_add_expense_hint">খরচ যোগে ট্যাপ করুন</string>
+    <string name="end_tenancy_unsettled_deposit_warning">জমাকৃত জামানত: %1$s। চুক্তি শেষের পর সিকিউরিটি ডিপোজিট থেকে নিষ্পত্তি বা ফেরত দিন।</string>
+    <string name="end_tenancy_unsettled_due_warning">বকেয়া পাওনা রয়েছে: %1$s। চুক্তি শেষের পরও এটি আদায় করতে পারবেন।</string>
 </resources>

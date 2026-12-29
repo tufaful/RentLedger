@@ -30,16 +30,63 @@ class VoucherPrivacyTest {
         context.deleteDatabase(RentLedgerDatabase.DATABASE_NAME)
         container = RentLedgerContainer(context)
         runBlocking {
-            container.settingsDataStore.setDemoSeeded(false)
-            container.demoDataSeeder.seedIfFirstLaunch()
+            val prop = container.portfolioRepository.saveProperty(
+                name = "Test Estate",
+                address = "Dhanmondi, Dhaka",
+                propertyType = "Residential",
+                description = "",
+                imageUri = null
+            )
+            val unit = container.portfolioRepository.saveUnit(
+                propertyId = prop.id,
+                unitNumber = "2A",
+                floorNumber = "2",
+                areaSqFt = 1100,
+                bedrooms = 3,
+                bathrooms = 2,
+                defaultRentPoisha = 20000_00L,
+                status = com.example.domain.model.UnitStatus.VACANT,
+                notes = ""
+            )
+            val tenant = container.tenantRepository.saveTenant(
+                fullName = "Rahim Uddin",
+                mobileNumber = "01710000000",
+                address = "Dhaka",
+                photoUri = null,
+                identityType = null,
+                identityNumberMasked = null,
+                emergencyContactName = null,
+                emergencyContactPhone = null,
+                notes = ""
+            )
+            val tenancy = container.tenantRepository.createTenancy(
+                unitId = unit.id,
+                tenantId = tenant.id,
+                startDateIso = "2026-01-01",
+                endDateIso = null,
+                monthlyRentPoisha = 20000_00L,
+                securityDepositRequiredPoisha = 40000_00L,
+                dueDay = 5,
+                agreementNumber = "AGR-1",
+                agreementNotes = ""
+            )
+            container.billingRepository.generateMonthlyRentCharges("2026-03")
+            container.depositRepository.receiveDeposit(tenancy.id, 40000_00L, "BANK", "2026-01-01", "Initial deposit")
+            container.paymentRepository.receivePayment(
+                tenantId = tenant.id,
+                tenancyId = tenancy.id,
+                totalAmountPoisha = 20000_00L,
+                paymentMethodCode = "CASH",
+                referenceNumber = "RCP-100",
+                transactionDateIso = "2026-03-03",
+                notes = "INTERNAL_PRIVATE_NOTE_DO_NOT_SHARE",
+                idempotencyKey = "vp-pay-1"
+            )
         }
     }
 
     @After
     fun tearDown() {
-        runBlocking {
-            container.settingsDataStore.setDemoSeeded(false)
-        }
         context.deleteDatabase(RentLedgerDatabase.DATABASE_NAME)
     }
 

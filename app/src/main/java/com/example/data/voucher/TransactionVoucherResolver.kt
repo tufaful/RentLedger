@@ -242,13 +242,13 @@ class TransactionVoucherResolver(
                     if (!isReversal) {
                         statusLabel = charge.status
                     }
-                    metaRows += VoucherDetailRow("Billing Month", "বিলিং মাস", DateUtil.formatMonthYear(charge.billingMonth, isBengali = isBengali))
+                    metaRows += VoucherDetailRow("Billing Month", "বিলিং মাস", DateUtil.formatMonthYear(charge.billingMonth, isBengali = isBengali, bengaliNumerals = bengaliNumerals))
                     val cTypeLabel = runCatching {
                         ChargeType.valueOf(charge.chargeType)
                     }.getOrNull()?.let { LocalizationHelper.chargeTypeLabel(it, isBengali) }
                         ?: charge.chargeType.replace("_", " ")
                     metaRows += VoucherDetailRow("Charge Type", "বিলের ধরন", cTypeLabel)
-                    metaRows += VoucherDetailRow("Due Date", "পরিশোধের শেষ তারিখ", DateUtil.formatDisplayDate(charge.dueDateIso, isBengali = isBengali))
+                    metaRows += VoucherDetailRow("Due Date", "পরিশোধের শেষ তারিখ", DateUtil.formatDisplayDate(charge.dueDateIso, isBengali = isBengali, bengaliNumerals = bengaliNumerals))
 
                     breakdownRows += VoucherDetailRow(
                         "Gross Billed",
