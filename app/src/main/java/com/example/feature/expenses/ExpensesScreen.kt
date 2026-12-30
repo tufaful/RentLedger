@@ -131,6 +131,20 @@ fun ExpensesScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.property_expenses),
@@ -145,15 +159,6 @@ fun ExpensesScreen(
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
-            }
-
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
@@ -252,7 +257,10 @@ fun ExpensesScreen(
                             title = stringResource(R.string.no_expenses_recorded),
                             description = stringResource(R.string.no_expenses_recorded_desc),
                             actionLabel = stringResource(R.string.add_expense),
-                            onAction = { showCreateDialog = true }
+                            onAction = {
+                                dialogError = null
+                                showCreateDialog = true
+                            }
                         )
                     }
                 } else {
@@ -384,7 +392,7 @@ fun ExpensesScreen(
                             showCreateDialog = false
                             editTarget = null
                         } else {
-                            dialogError = err
+                            dialogError = com.example.core.common.ErrorMessageFormatter.format(err, isBn, bengaliNumerals)
                         }
                     }
                 )

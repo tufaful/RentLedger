@@ -90,7 +90,9 @@ class PaymentRepositoryImpl(
                     allocatedTotal += amt
                 }
                 if (allocatedTotal > totalAmountPoisha) {
-                    throw ValidationException("Total allocations ($allocatedTotal) exceed payment amount ($totalAmountPoisha)")
+                    throw ValidationException(
+                        "Total allocations (${com.example.core.common.MoneyFormatter.formatBdt(allocatedTotal)}) exceed payment amount (${com.example.core.common.MoneyFormatter.formatBdt(totalAmountPoisha)})"
+                    )
                 }
             } else {
                 var remainingPayment = totalAmountPoisha

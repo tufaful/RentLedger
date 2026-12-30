@@ -110,6 +110,20 @@ fun PropertyDetailScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearError) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = property?.name ?: stringResource(R.string.property_fallback),
@@ -129,15 +143,6 @@ fun PropertyDetailScreen(
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearError) { Text(stringResource(R.string.dismiss)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
-            }
-
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
@@ -312,6 +317,7 @@ fun PropertyDetailScreen(
     if (showEditProperty && property != null) {
         PropertyFormDialog(
             initial = property,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showEditProperty = false },
             onSave = { name, addr, type, desc, img, onResult ->
                 viewModel.saveProperty(property.id, name, addr, type, desc, img) { ok, err ->
@@ -357,6 +363,8 @@ fun PropertyDetailScreen(
     if (showAddUnit || editingUnit != null) {
         UnitFormDialog(
             initial = editingUnit,
+            isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = {
                 showAddUnit = false
                 editingUnit = null
@@ -519,6 +527,8 @@ private fun UnitItemCard(
 @Composable
 private fun UnitFormDialog(
     initial: UnitItem?,
+    isBengali: Boolean,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
     onSave: (
         unitNumber: String,
@@ -627,7 +637,7 @@ private fun UnitFormDialog(
                         rentText,
                         notes
                     ) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                     }
                 },
                 enabled = unitNumber.isNotBlank() && rentText.isNotBlank(),
@@ -794,7 +804,7 @@ private fun CreateTenancyDialog(
                                 agreementNo.ifBlank { null },
                                 notes
                             ) { ok, err ->
-                                if (!ok) inlineError = err
+                                if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                             }
                         }
                     },

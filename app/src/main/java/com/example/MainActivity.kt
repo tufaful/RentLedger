@@ -552,7 +552,8 @@ fun RentLedgerApp(
                                 viewModel = vm,
                                 bengaliNumerals = settings.bengaliNumerals,
                                 onBack = { navController.popBackStack() },
-                                onInspectTransaction = inspectTransaction
+                                onInspectTransaction = inspectTransaction,
+                                onOpenTenants = { navigateTopTab(TenantsRoute) }
                             )
                         }
                         composable<MonthlyBillingRoute> { entry ->

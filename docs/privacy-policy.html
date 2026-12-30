@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — RentLedger (রেন্টলেজার)</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1c1f24;
+      --muted: #5b6472;
+      --accent: #0b6b53;
+      --border: #e2e6ec;
+      --callout-bg: #eef7f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111418;
+        --card: #1a1f26;
+        --text: #eef1f5;
+        --muted: #a1acb9;
+        --accent: #52c4a0;
+        --border: #2c3440;
+        --callout-bg: #162923;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.85rem;
+      color: var(--accent);
+    }
+    h2 {
+      margin-top: 28px;
+      font-size: 1.2rem;
+      color: var(--text);
+      border-left: 4px solid var(--accent);
+      padding-left: 10px;
+    }
+    h3 {
+      margin-top: 20px;
+      font-size: 1.02rem;
+      color: var(--accent);
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.94rem;
+      margin: 4px 0;
+    }
+    .callout {
+      background: var(--callout-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 18px 0;
+    }
+    .lang-nav {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .lang-nav a {
+      text-decoration: none;
+      color: var(--accent);
+      font-weight: 600;
+      padding: 6px 14px;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      font-size: 0.9rem;
+    }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    code {
+      background: var(--callout-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.9em;
+    }
+    a { color: var(--accent); }
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 36px 0;
+    }
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Privacy Policy — RentLedger</h1>
+      <p class="meta"><strong>Application:</strong> RentLedger (<code>com.tufaful.rentledger</code>)</p>
+      <p class="meta"><strong>Developer:</strong> Tufaful Ambia &bull; <strong>Effective Date:</strong> December 29, 2026</p>
+      <p class="meta"><strong>Contact:</strong> <a href="mailto:tufaful.inbox@gmail.com">tufaful.inbox@gmail.com</a></p>
+      <div class="lang-nav">
+        <a href="#english">English</a>
+        <a href="#bangla">বাংলা সংস্করণ</a>
+      </div>
+    </header>
+
+    <section id="english">
+      <div class="callout">
+        <strong>Summary:</strong> RentLedger is a <strong>100% offline-first</strong> rental property management and accounting app. It does <strong>not</strong> collect, transmit, sell, or share any personal or financial data with external servers or third parties.
+      </div>
+
+      <h2>1. Data Storage (Device-Only)</h2>
+      <p>All data you enter—owner details, properties, units, tenants, leases, bills, meter readings, payments, security deposits, expenses, photos, and PDF receipts—is stored exclusively in your device's private app storage.</p>
+      <ul>
+        <li><strong>No Internet Permission:</strong> RentLedger does not declare the <code>INTERNET</code> permission.</li>
+        <li><strong>No Accounts or Cloud Sync:</strong> No sign-up, login, or remote database is used.</li>
+        <li><strong>No Ads or Trackers:</strong> No advertising SDKs, analytics, or third-party tracking tools are included.</li>
+        <li><strong>Auto-Backup Disabled:</strong> Android cloud auto-backup and device transfer are disabled (<code>android:allowBackup="false"</code>) to protect sensitive financial records.</li>
+      </ul>
+
+      <h2>2. Permissions Used</h2>
+      <ul>
+        <li><code>POST_NOTIFICATIONS</code> (optional, runtime): Used only to show local offline reminders for rent due dates and lease expirations scheduled on your device.</li>
+        <li><code>USE_BIOMETRIC</code> (optional): Used only for local fingerprint/biometric unlocking when you enable App Lock. Biometric data is handled strictly by Android's secure system and is never read or stored by the app.</li>
+      </ul>
+      <p>For selecting images and exporting or restoring files, RentLedger uses Android's zero-permission <strong>Photo Picker</strong> and <strong>Storage Access Framework (SAF)</strong>. It never requests broad storage or media library permissions.</p>
+
+      <h2>3. Backups, Encryption &amp; Sharing</h2>
+      <ul>
+        <li>Encrypted backups (<code>.rledger</code>) use <strong>AES-256-GCM</strong> encryption with <code>PBKDF2WithHmacSHA256</code> (120,000 iterations) key derivation from your chosen password and SHA-256 integrity checks.</li>
+        <li>Data only leaves your device when you explicitly choose to share or save a receipt, report (PDF/CSV/XLSX/text), or backup file via a scoped Android <code>FileProvider</code> (<code>exports/</code>, <code>attachments/</code>, <code>receipts/</code>).</li>
+        <li>Because no server copy exists, losing your backup password or uninstalling without an exported backup permanently deletes your records.</li>
+      </ul>
+
+      <h2>4. Retention, Security &amp; Data Deletion</h2>
+      <ul>
+        <li>Optional PIN Lock stores only a salted <code>PBKDF2WithHmacSHA256</code> hash (protected with Android Keystore AES-GCM where supported).</li>
+        <li>The local activity/audit log automatically retains up to <strong>7 days or 100 entries</strong>.</li>
+        <li>You can permanently erase all local data anytime via <strong>More &rarr; Settings &rarr; Clear All Data</strong>, or by uninstalling the app.</li>
+      </ul>
+
+      <h2>5. Children's Privacy</h2>
+      <p>RentLedger is a property bookkeeping tool designed for adult landlords and property managers. It is not directed at children under 13 and does not knowingly collect personal data from anyone.</p>
+
+      <h2>6. Changes &amp; Contact</h2>
+      <p>Any future changes to these privacy practices will be reflected on this page with an updated effective date. For questions or security disclosures, contact <a href="mailto:tufaful.inbox@gmail.com">tufaful.inbox@gmail.com</a> or visit <a href="https://github.com/tufaful/RentLedger">github.com/tufaful/RentLedger</a>.</p>
+    </section>
+
+    <hr />
+
+    <section id="bangla" lang="bn">
+      <div class="callout">
+        <strong>সংক্ষিপ্তসার:</strong> রেন্টলেজার (RentLedger) একটি <strong>১০০% অফলাইন</strong> ভাড়া ব্যবস্থাপনা ও হিসাবরক্ষণ অ্যাপ। এটি আপনার কোনো ব্যক্তিগত বা আর্থিক তথ্য সংগ্রহ, সার্ভারে পাঠানো, বিক্রি বা তৃতীয় পক্ষের সাথে শেয়ার করে <strong>না</strong>।
+      </div>
+
+      <h2>১. ডেটা সংরক্ষণ (শুধু আপনার ডিভাইসে)</h2>
+      <p>আপনার মালিক প্রোফাইল, প্রপার্টি, ইউনিট, ভাড়াটিয়া, চুক্তি, বিল, মিটার রিডিং, পেমেন্ট, জামানত, খরচ, সংযুক্ত ছবি ও PDF রসিদ—সবকিছু শুধু আপনার ফোনের প্রাইভেট স্টোরেজে সংরক্ষিত থাকে।</p>
+      <ul>
+        <li>অ্যাপটিতে <code>INTERNET</code> পারমিশন নেই।</li>
+        <li>কোনো সাইন-আপ, লগইন, ক্লাউড সার্ভার, বিজ্ঞাপন বা ট্র্যাকিং নেই।</li>
+        <li>আর্থিক তথ্যের সুরক্ষার জন্য Android Auto-Backup বন্ধ রাখা হয়েছে (<code>android:allowBackup="false"</code>)।</li>
+      </ul>
+
+      <h2>২. ব্যবহৃত পারমিশনসমূহ</h2>
+      <ul>
+        <li><code>POST_NOTIFICATIONS</code> (ঐচ্ছিক): শুধু ভাড়ার তারিখ ও চুক্তির মেয়াদের লোকাল রিমাইন্ডার দেখানোর জন্য।</li>
+        <li><code>USE_BIOMETRIC</code> (ঐচ্ছিক): অ্যাপ লক চালু থাকলে ফিঙ্গারপ্রিন্ট/বায়োমেট্রিক আনলকের জন্য।</li>
+      </ul>
+      <p>ছবি বা ফাইল নির্বাচনের জন্য Android-এর পারমিশন-মুক্ত <strong>Photo Picker</strong> ও <strong>Storage Access Framework (SAF)</strong> ব্যবহৃত হয়।</p>
+
+      <h2>৩. ব্যাকআপ, এনক্রিপশন ও ডেটা মুছে ফেলা</h2>
+      <ul>
+        <li><code>.rledger</code> ব্যাকআপ ফাইল আপনার দেওয়া পাসওয়ার্ড দিয়ে <strong>AES-256-GCM</strong> এনক্রিপশনে লোকালি তৈরি হয়।</li>
+        <li>আপনি নিজে শেয়ার বা এক্সপোর্ট না করলে কোনো তথ্য ফোনের বাইরে যায় না।</li>
+        <li>লোকাল অডিট লগ সর্বোচ্চ <strong>৭ দিন বা ১০০টি এন্ট্রি</strong> সংরক্ষণ করে।</li>
+        <li><strong>আরও &rarr; সেটিংস &rarr; সব ডেটা মুছুন</strong> থেকে অথবা অ্যাপ আনইনস্টল করে সব ডেটা স্থায়ীভাবে মুছে ফেলতে পারবেন।</li>
+      </ul>
+
+      <h2>৪. শিশুদের গোপনীয়তা ও যোগাযোগ</h2>
+      <p>RentLedger প্রাপ্তবয়স্ক বাড়িওয়ালা ও প্রপার্টি ম্যানেজারদের জন্য তৈরি; এটি ১৩ বছরের কম বয়সী শিশুদের জন্য নয়। যেকোনো প্রশ্নে যোগাযোগ করুন: <a href="mailto:tufaful.inbox@gmail.com">tufaful.inbox@gmail.com</a></p>
+    </section>
+
+    <footer>
+      &copy; 2026 Tufaful Ambia &bull; RentLedger (<code>com.tufaful.rentledger</code>) &bull; Apache License 2.0
+    </footer>
+  </main>
+</body>
+</html>

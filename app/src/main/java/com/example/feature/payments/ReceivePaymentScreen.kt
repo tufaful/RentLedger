@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -77,7 +78,8 @@ fun ReceivePaymentScreen(
     viewModel: PaymentsViewModel,
     bengaliNumerals: Boolean,
     onBack: () -> Unit,
-    onInspectTransaction: (String) -> Unit = {}
+    onInspectTransaction: (String) -> Unit = {},
+    onOpenTenants: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val postedEntryId by viewModel.lastPostedJournalEntryId.collectAsStateWithLifecycle()
@@ -167,6 +169,20 @@ fun ReceivePaymentScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.receive_payment_title),
@@ -215,20 +231,13 @@ fun ReceivePaymentScreen(
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
-            }
-
             if (state.tenantSummaries.isEmpty()) {
                 EmptyStateView(
                     icon = Icons.Filled.Receipt,
                     title = stringResource(R.string.no_tenants_available),
                     description = stringResource(R.string.no_tenants_available_desc),
+                    actionLabel = stringResource(R.string.go_to_tenants),
+                    onAction = onOpenTenants,
                     modifier = Modifier.padding(20.dp)
                 )
                 return@Scaffold
@@ -579,13 +588,24 @@ fun ReceivePaymentScreen(
                                         )
                                     }
                                     if (manualAllocationMode) {
+                                        val exceedsCharge = manualPoisha > ch.outstandingPoisha
                                         OutlinedTextField(
                                             value = manualValue,
                                             onValueChange = { manualAllocations[ch.id] = it },
                                             label = { Text(stringResource(R.string.amount_bdt_required)) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             singleLine = true,
-                                            isError = manualPoisha > ch.outstandingPoisha,
+                                            isError = exceedsCharge,
+                                            supportingText = if (exceedsCharge) {
+                                                {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.manual_alloc_max_hint,
+                                                            MoneyFormatter.formatBdt(ch.outstandingPoisha, bengaliNumerals = bengaliNumerals)
+                                                        )
+                                                    )
+                                                }
+                                            } else null,
                                             modifier = Modifier.fillMaxWidth().testTag("manual_alloc_${ch.id}")
                                         )
                                     }
@@ -699,7 +719,10 @@ fun ReceivePaymentScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_payment_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(stringResource(R.string.reverse_payment_msg), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = reverseReason,

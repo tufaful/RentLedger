@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
@@ -84,7 +86,7 @@ fun BackupRestoreScreen(
         exportPassword = ""
         if (uri != null && effectivePass.length >= 6) {
             val fileName = "RentLedger_${DateUtil.todayIso()}.rledger"
-            viewModel.exportBackup(context, uri, effectivePass, fileName)
+            viewModel.exportBackup(context, uri, effectivePass, fileName, bengaliNumerals)
         }
     }
 
@@ -98,6 +100,20 @@ fun BackupRestoreScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.backup_screen_title),
@@ -109,14 +125,6 @@ fun BackupRestoreScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (state.isBusy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
             }
 
             LazyColumn(
@@ -211,14 +219,14 @@ fun BackupRestoreScreen(
                         val isBn = LocalizationHelper.isCurrentLocaleBengali()
                         val datePattern = LocalDatePattern.current
                         val opLabel = when (h.operationType.uppercase()) {
-                            "EXPORT" -> if (isBn) "রপ্তানি" else "EXPORT"
-                            "RESTORE" -> if (isBn) "পুনরুদ্ধার" else "RESTORE"
+                            "EXPORT" -> stringResource(R.string.backup_op_export)
+                            "RESTORE" -> stringResource(R.string.backup_op_restore)
                             else -> h.operationType
                         }
                         val statusLabel = when (h.status.uppercase()) {
-                            "VERIFIED" -> if (isBn) "যাচাইকৃত" else "VERIFIED"
-                            "SUCCESS" -> if (isBn) "সফল" else "SUCCESS"
-                            "FAILED" -> if (isBn) "ব্যর্থ" else "FAILED"
+                            "VERIFIED" -> stringResource(R.string.backup_status_verified)
+                            "SUCCESS" -> stringResource(R.string.backup_status_success)
+                            "FAILED" -> stringResource(R.string.backup_status_failed)
                             else -> h.status
                         }
                         val timestampStr = LocalizationHelper.formatTimestamp(
@@ -254,7 +262,7 @@ fun BackupRestoreScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        "SHA-256: ${h.checksumSha256.take(16)}...",
+                                        stringResource(R.string.backup_integrity_code, h.checksumSha256.take(16)),
                                         style = MonoTextStyles.Small,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -282,7 +290,10 @@ fun BackupRestoreScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.set_backup_password)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -345,7 +356,10 @@ fun BackupRestoreScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.decrypt_restore_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
                         stringResource(R.string.decrypt_restore_desc),
                         style = MaterialTheme.typography.bodySmall

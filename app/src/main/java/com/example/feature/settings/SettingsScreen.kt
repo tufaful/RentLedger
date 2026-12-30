@@ -28,13 +28,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -122,6 +125,20 @@ fun SettingsScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.settings_and_security),
@@ -133,14 +150,6 @@ fun SettingsScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (state.isBusy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
             }
 
             LazyColumn(
@@ -585,8 +594,22 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.full_name_required)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text(stringResource(R.string.phone)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text(stringResource(R.string.phone)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text(stringResource(R.string.email)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(value = business, onValueChange = { business = it }, label = { Text(stringResource(R.string.business_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(stringResource(R.string.office_address)) }, modifier = Modifier.fillMaxWidth())
                 }
@@ -616,7 +639,28 @@ fun SettingsScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.set_pin_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = stringResource(R.string.pin_lost_warning),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                     SecretOutlinedTextField(
                         value = pin,
                         onValueChange = {
@@ -662,25 +706,34 @@ fun SettingsScreen(
             modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp),
             title = { Text("${stringResource(R.string.immutable_audit_log)} ($countLabel)") },
             text = {
-                LazyColumn(modifier = Modifier.height(320.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.auditLogs, key = { it.id }) { log ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = LocalizationHelper.auditActionLabel(log.action, isBengali),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                text = LocalizationHelper.readableAuditDetails(log.detailsJson, isBengali),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = LocalizationHelper.formatTimestamp(log.createdAt, isBengali, bengaliNumerals),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (state.auditLogs.isEmpty()) {
+                    com.example.core.designsystem.EmptyStateView(
+                        icon = Icons.Filled.History,
+                        title = stringResource(R.string.no_audit_logs_title),
+                        description = stringResource(R.string.no_audit_logs_desc),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(state.auditLogs, key = { it.id }) { log ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = LocalizationHelper.auditActionLabel(log.action, isBengali),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = LocalizationHelper.readableAuditDetails(log.detailsJson, isBengali),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = LocalizationHelper.formatTimestamp(log.createdAt, isBengali, bengaliNumerals),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                         }
                     }
                 }

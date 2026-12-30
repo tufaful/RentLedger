@@ -10,7 +10,7 @@
 
 ```text
   [1. First-Time Setup]
-  Add Owner/Business details & preferences → (Explore Demo or Clear All Data to start fresh)
+  Add Owner/Business details, language & theme preferences → Enable App Lock
           │
           ▼
   [2. One-Time Portfolio Setup]
@@ -39,7 +39,7 @@ At the bottom of the screen, you have **5 main tabs**:
 
 ## Step 1: First-Time Setup (5 Minutes)
 
-When you first open RentLedger, it loads a **realistic demo portfolio** so you can tap around and explore safely.
+When you first open RentLedger, it starts with a **clean, empty ledger** and shows a **Welcome to RentLedger** 3-step quick-start card right on **Home** so you can add your real properties right away.
 
 ### Setting Up Your Profile & Preferences
 1. Go to **More → Settings, Language & Security**.
@@ -47,7 +47,7 @@ When you first open RentLedger, it loads a **realistic demo portfolio** so you c
    *(These details automatically appear on every PDF receipt and financial report you share.)*
 3. Under **Language & Localization**, pick **English** or **বাংলা**, toggle **Bengali Numerals (`৳ ১২,৫০০`)** if preferred, and choose your preferred date format.
 4. Under **Appearance & Theme**, pick a color theme (**Editorial Burgundy**, **Emerald Ledger**, or glossy **Classic iOS**) and choose **Light**, **Dark**, or **System**.
-5. When you are ready to track real properties, go to **Demo Data & Portfolio Reset → Clear All Data** to start with a clean blank ledger.
+5. *(Optional)* Enable **App Lock (PIN / Biometric)** to protect your records. If you ever need to wipe everything and start over, use **Clear All Data** in **Settings**.
 
 ---
 
@@ -91,7 +91,7 @@ Once your properties and tenants are set up, each month takes just **4 simple st
 - **Metered Utilities (e.g., Sub-meter Electricity/Gas/Water):**
   - Go to the **Meters** tab once to **Add Meter** with its unit and rate per unit.
   - Each month, open the **Readings** tab and tap **Record Reading**—RentLedger automatically calculates consumption and posts the utility bill.
-- **Discounts or Waivers:** Tap **Discount / Waiver** on any open charge card to reduce a tenant's bill with a documented reason.
+- **Discounts or Waivers:** Tap **Discount / Waiver** on any open charge card, enter the amount (or tap **Full balance** for a complete waiver), and add a reason.
 
 ---
 
@@ -135,7 +135,7 @@ Security deposits belong to tenants until refunded or legally adjusted, so RentL
 ## Step 4: Reading Dashboard, Ledger & Reports
 
 ### Dashboard Tips
-- **Switch Period:** Use `< Dec 2026 >` to check any past month, or switch between **Monthly** and **Annual** for a full-year view.
+- **Switch Period:** Use `< Dec 2026 >` (or `< 2026 >` in **Annual** view) to check past months or years, and toggle **Monthly | Annual** anytime.
 - **Filter by Property:** Tap a property chip at the top to isolate metrics and recent activity for a single building.
 - **Interactive Chart:** Tap any month's bars in **Collection vs Outstanding** to see exact Collected and Due figures for that month.
 - **Tap Any Transaction:** Tapping any recent entry opens its itemized voucher with PDF/text sharing.
@@ -189,7 +189,7 @@ To protect accounting integrity, posted payments and expenses are never silently
 
 | Question / Issue | Answer |
 |---|---|
-| **How do I clear demo data and start fresh?** | Go to **More → Settings → Clear All Data**. Then add your real properties and tenants. |
+| **How do I wipe all data and start fresh?** | Go to **More → Settings → Clear All Data**. Then add your real properties and tenants. |
 | **What happens if I tap "Generate Monthly Rent" twice?** | Nothing duplicates—RentLedger generates rent once per tenancy per billing month. |
 | **Do I lose a tenant's history when they move out?** | No. Use **Tenant Details → End Tenancy**. The unit becomes Vacant again while all historical bills, payments, and deposit entries stay intact. |
 | **What if wrong PIN is entered too many times?** | A temporary lockout cooldown timer starts to protect your books. Wait for the countdown (or use Biometric unlock if enabled). |
@@ -198,4 +198,4 @@ To protect accounting integrity, posted payments and expenses are never silently
 
 ---
 
-Need help or want to suggest an improvement? Open an issue on [GitHub Issues](https://github.com/tufaful/RentLedger/issues) or email **ambia.inbox@gmail.com** *(also linked inside **Settings → About**)*.
+Need help or want to suggest an improvement? Open an issue on [GitHub Issues](https://github.com/tufaful/RentLedger/issues) or email **tufaful.inbox@gmail.com** *(also linked inside **Settings → About**)*.

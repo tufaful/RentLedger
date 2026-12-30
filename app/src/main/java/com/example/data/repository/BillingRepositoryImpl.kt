@@ -444,7 +444,9 @@ class BillingRepositoryImpl(
                 ?: throw ValidationException("Charge not found")
             val remaining = charge.netAmountPoisha - charge.paidAmountPoisha
             if (amountPoisha > remaining) {
-                throw ValidationException("Discount/waiver ($amountPoisha) exceeds unpaid balance ($remaining)")
+                throw ValidationException(
+                    "Discount/waiver (${com.example.core.common.MoneyFormatter.formatBdt(amountPoisha)}) exceeds unpaid balance (${com.example.core.common.MoneyFormatter.formatBdt(remaining)})"
+                )
             }
             val adjId = UUID.randomUUID().toString()
             val receivableAcc = helper.requireAccountByCode(AccountingEngine.AccountCodes.TENANT_RECEIVABLES)

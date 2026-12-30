@@ -152,16 +152,30 @@ fun DashboardScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.SectionGap)
         ) {
+        val currentYear = currentYearMonth.take(4)
+        val isBrandNewPortfolio = state.properties.isEmpty() &&
+            summary.totalUnits == 0 &&
+            summary.recentEntries.isEmpty() &&
+            state.selectedPropertyId == null
         item {
             DashboardHeaderFilters(
                 state = state,
                 periodLabel = periodLabel,
                 canGoNextMonth = state.billingMonth < currentYearMonth,
+                canGoNextYear = state.billingMonth.take(4) < currentYear,
                 onPreviousMonth = viewModel::previousMonth,
                 onNextMonth = viewModel::nextMonth,
+                onPreviousYear = viewModel::previousYear,
+                onNextYear = viewModel::nextYear,
                 onAnnualModeChange = viewModel::setAnnualMode,
                 onSelectProperty = viewModel::selectProperty
             )
+        }
+
+        if (isBrandNewPortfolio) {
+            item {
+                WelcomeQuickStartCard(onAddProperty = onNavigateToProperties)
+            }
         }
 
         item {
@@ -224,8 +238,8 @@ fun DashboardScreen(
                     icon = Icons.Filled.Apartment,
                     title = stringResource(R.string.no_financial_activity),
                     description = stringResource(R.string.no_financial_activity_desc),
-                    actionLabel = stringResource(R.string.add_property),
-                    onAction = onNavigateToProperties
+                    actionLabel = if (isBrandNewPortfolio) null else stringResource(R.string.add_property),
+                    onAction = if (isBrandNewPortfolio) null else onNavigateToProperties
                 )
             }
         } else {
@@ -391,12 +405,79 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun WelcomeQuickStartCard(
+    onAddProperty: () -> Unit
+) {
+    LedgerCard(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier.testTag("dashboard_welcome_card")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Apartment,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = stringResource(R.string.welcome_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Text(
+                text = stringResource(R.string.welcome_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.quick_start_step_1),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = stringResource(R.string.quick_start_step_2),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = stringResource(R.string.quick_start_step_3),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            androidx.compose.material3.Button(
+                onClick = onAddProperty,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dashboard_welcome_add_property_button")
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.add_property))
+            }
+        }
+    }
+}
+
+@Composable
 private fun DashboardHeaderFilters(
     state: DashboardUiState,
     periodLabel: String,
     canGoNextMonth: Boolean,
+    canGoNextYear: Boolean,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onPreviousYear: () -> Unit,
+    onNextYear: () -> Unit,
     onAnnualModeChange: (Boolean) -> Unit,
     onSelectProperty: (String?) -> Unit
 ) {
@@ -407,68 +488,47 @@ private fun DashboardHeaderFilters(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.RowGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!state.annualMode) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.weight(1.1f)
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.weight(1.1f)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    IconButton(
+                        onClick = if (state.annualMode) onPreviousYear else onPreviousMonth,
+                        modifier = Modifier.testTag("dashboard_prev_month")
                     ) {
-                        IconButton(
-                            onClick = onPreviousMonth,
-                            modifier = Modifier.testTag("dashboard_prev_month")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = stringResource(R.string.previous_month),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Text(
-                            text = periodLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("dashboard_month_label")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(
+                                if (state.annualMode) R.string.previous_year else R.string.previous_month
+                            ),
+                            modifier = Modifier.size(20.dp)
                         )
-                        IconButton(
-                            onClick = onNextMonth,
-                            enabled = canGoNextMonth,
-                            modifier = Modifier.testTag("dashboard_next_month")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = stringResource(R.string.next_month),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
                     }
-                }
-            } else {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.CenterStart
+                    Text(
+                        text = periodLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("dashboard_month_label")
+                    )
+                    IconButton(
+                        onClick = if (state.annualMode) onNextYear else onNextMonth,
+                        enabled = if (state.annualMode) canGoNextYear else canGoNextMonth,
+                        modifier = Modifier.testTag("dashboard_next_month")
                     ) {
-                        Text(
-                            text = periodLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            modifier = Modifier.testTag("dashboard_month_label")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(
+                                if (state.annualMode) R.string.next_year else R.string.next_month
+                            ),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

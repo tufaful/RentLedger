@@ -1,12 +1,17 @@
 package com.example.feature.reminders
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +50,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.common.DateUtil
@@ -61,6 +68,7 @@ import com.example.core.designsystem.TaskFlowTopBar
 import com.example.core.designsystem.ledgerScaffoldContainerColor
 import com.example.domain.model.ReminderType
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RemindersScreen(
     viewModel: RemindersViewModel,
@@ -102,8 +110,27 @@ fun RemindersScreen(
         notificationsGranted = granted
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationsGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.statusMessage != null) {
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessage) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    Text(state.statusMessage ?: "")
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.reminders_title),
@@ -118,15 +145,6 @@ fun RemindersScreen(
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessage) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.statusMessage ?: "")
-                }
-            }
-
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
@@ -142,12 +160,35 @@ fun RemindersScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Spacer(Modifier.height(10.dp))
-                            Button(
-                                onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.testTag("enable_notifications_button")
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(stringResource(R.string.allow_notifications))
+                                Button(
+                                    onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.testTag("enable_notifications_button")
+                                ) {
+                                    Text(stringResource(R.string.allow_notifications))
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            }
+                                        } else {
+                                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.fromParts("package", context.packageName, null)
+                                            }
+                                        }
+                                        runCatching { context.startActivity(intent) }
+                                    },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.testTag("open_notification_settings_button")
+                                ) {
+                                    Text(stringResource(R.string.open_app_settings))
+                                }
                             }
                         }
                     }
@@ -207,7 +248,11 @@ fun RemindersScreen(
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 OutlinedButton(
                                     onClick = openAction,
                                     shape = MaterialTheme.shapes.small,
@@ -215,22 +260,21 @@ fun RemindersScreen(
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.open_reminder_action))
+                                    Text(stringResource(R.string.open_reminder_action), maxLines = 1)
                                 }
                                 Button(
                                     onClick = { viewModel.markCompleted(rem.id) },
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.weight(1f)
+                                    shape = MaterialTheme.shapes.small
                                 ) {
                                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.mark_done))
+                                    Text(stringResource(R.string.mark_done), maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.dismiss(rem.id) },
                                     shape = MaterialTheme.shapes.small
                                 ) {
-                                    Text(stringResource(R.string.dismiss))
+                                    Text(stringResource(R.string.dismiss), maxLines = 1)
                                 }
                             }
                         }

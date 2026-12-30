@@ -61,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.R
 import com.example.core.common.DateUtil
+import com.example.core.common.ErrorMessageFormatter
 import com.example.core.common.LocalizationHelper
 import com.example.core.common.MoneyFormatter
 import com.example.core.export.ReportExportEngine
@@ -83,6 +84,10 @@ fun TransactionVoucherModal(
 
     val copiedMsg = stringResource(R.string.copied_to_clipboard)
     val savedMsg = stringResource(R.string.pdf_saved_success)
+    val pdfSaveFailedMsg = stringResource(R.string.voucher_pdf_save_failed)
+    val shareFailedMsg = stringResource(R.string.voucher_share_failed)
+    val pdfShareFailedMsg = stringResource(R.string.voucher_pdf_share_failed)
+    val voucherTitle = if (isBengali) voucher.titleBn else voucher.titleEn
 
     val safeDocName = remember(voucher.documentNumber) {
         voucher.documentNumber.replace(Regex("[^a-zA-Z0-9_-]"), "_")
@@ -104,7 +109,11 @@ fun TransactionVoucherModal(
                 }.onSuccess {
                     feedbackMessage = savedMsg
                 }.onFailure { err ->
-                    feedbackMessage = err.message ?: if (isBengali) "পিডিএফ সংরক্ষণ করা যায়নি" else "Failed to save PDF"
+                    feedbackMessage = ErrorMessageFormatter.format(
+                        err.message ?: pdfSaveFailedMsg,
+                        isBengali,
+                        bengaliNumerals
+                    )
                 }
                 isBusy = false
             }
@@ -278,37 +287,37 @@ fun TransactionVoucherModal(
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         VoucherKeyValueRow(
-                            label = if (isBengali) "প্রতিষ্ঠান / মালিক" else "Landlord / Business",
+                            label = stringResource(R.string.voucher_landlord_business),
                             value = voucher.ownerBusinessName
                         )
                         voucher.tenantName?.let { t ->
                             val value = voucher.tenantMobile?.takeIf { it.isNotBlank() }?.let { "$t ($it)" } ?: t
                             VoucherKeyValueRow(
-                                label = if (isBengali) "ভাড়াটিয়া" else "Tenant",
+                                label = stringResource(R.string.voucher_tenant),
                                 value = value
                             )
                         }
                         voucher.propertyName?.let { p ->
                             VoucherKeyValueRow(
-                                label = if (isBengali) "প্রপার্টি" else "Property",
+                                label = stringResource(R.string.voucher_property),
                                 value = p
                             )
                         }
                         voucher.unitNumber?.let { u ->
                             VoucherKeyValueRow(
-                                label = if (isBengali) "ইউনিট" else "Unit",
+                                label = stringResource(R.string.voucher_unit),
                                 value = u
                             )
                         }
                         voucher.paymentMethod?.let { m ->
                             VoucherKeyValueRow(
-                                label = if (isBengali) "পেমেন্ট মাধ্যম" else "Payment Method",
+                                label = stringResource(R.string.voucher_payment_method),
                                 value = LocalizationHelper.paymentMethodLabel(m, isBengali)
                             )
                         }
                         voucher.referenceNumber?.let { ref ->
                             VoucherKeyValueRow(
-                                label = if (isBengali) "রেফারেন্স / TrxID" else "Reference / TrxID",
+                                label = stringResource(R.string.voucher_reference),
                                 value = ref
                             )
                         }
@@ -320,7 +329,7 @@ fun TransactionVoucherModal(
                         }
                         voucher.notes?.let { n ->
                             VoucherKeyValueRow(
-                                label = if (isBengali) "নোট" else "Notes",
+                                label = stringResource(R.string.voucher_notes),
                                 value = n
                             )
                         }
@@ -398,11 +407,7 @@ fun TransactionVoucherModal(
                             }
                         }
                         Text(
-                            text = if (isBengali) {
-                                "শুধুমাত্র অভ্যন্তরীণ হিসাব (${voucher.entryNumber}) — শেয়ার/PDF রশিদে যুক্ত হবে না"
-                            } else {
-                                "Internal audit only (${voucher.entryNumber}) — excluded from customer receipts"
-                            },
+                            text = stringResource(R.string.voucher_internal_audit_note, voucher.entryNumber),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -412,7 +417,7 @@ fun TransactionVoucherModal(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (isBengali) "হিসাব খাত" else "Account",
+                                text = stringResource(R.string.voucher_account_col),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1.3f)
@@ -475,7 +480,7 @@ fun TransactionVoucherModal(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (isBengali) "মোট" else "Total",
+                                text = stringResource(R.string.voucher_total_label),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 modifier = Modifier.weight(1.3f)
                             )
@@ -525,12 +530,16 @@ fun TransactionVoucherModal(
                                 runCatching {
                                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "${voucher.documentNumber} - ${voucher.titleEn}")
+                                        putExtra(Intent.EXTRA_SUBJECT, "${voucher.documentNumber} - $voucherTitle")
                                         putExtra(Intent.EXTRA_TEXT, text)
                                     }
                                     context.startActivity(Intent.createChooser(sendIntent, voucher.documentNumber))
                                 }.onFailure { err ->
-                                    feedbackMessage = err.message ?: if (isBengali) "শেয়ার অপশন খোলা যায়নি" else "Unable to open share sheet"
+                                    feedbackMessage = ErrorMessageFormatter.format(
+                                        err.message ?: shareFailedMsg,
+                                        isBengali,
+                                        bengaliNumerals
+                                    )
                                 }
                             },
                             enabled = !isBusy,
@@ -571,7 +580,11 @@ fun TransactionVoucherModal(
                                         }
                                         context.startActivity(Intent.createChooser(shareIntent, file.name))
                                     }.onFailure { err ->
-                                        feedbackMessage = err.message ?: if (isBengali) "পিডিএফ শেয়ার করা যায়নি" else "Unable to share PDF"
+                                        feedbackMessage = ErrorMessageFormatter.format(
+                                            err.message ?: pdfShareFailedMsg,
+                                            isBengali,
+                                            bengaliNumerals
+                                        )
                                     }
                                     isBusy = false
                                 }

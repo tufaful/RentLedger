@@ -138,6 +138,20 @@ fun MonthlyBillingScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = stringResource(R.string.monthly_rent_utility_billing),
@@ -147,15 +161,6 @@ fun MonthlyBillingScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 8.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
-            }
-
             if (state.properties.size > 1) {
                 Row(
                     modifier = Modifier
@@ -521,6 +526,7 @@ fun MonthlyBillingScreen(
         AddMeterDialog(
             state = state,
             isBengali = isBengali,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showAddMeterDialog = false },
             onSave = { unitId, utilityTypeId, meterNo, rate, opening, onResult ->
                 viewModel.saveUtilityMeter(unitId, utilityTypeId, meterNo, rate, opening) { ok, err ->
@@ -549,6 +555,7 @@ fun MonthlyBillingScreen(
     discountTargetCharge?.let { ch ->
         DiscountWaiverDialog(
             charge = ch,
+            isBengali = isBengali,
             bengaliNumerals = bengaliNumerals,
             onDismiss = { discountTargetCharge = null },
             onApply = { amt, isWaiver, reason, onResult ->
@@ -569,7 +576,10 @@ fun MonthlyBillingScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_charge_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(stringResource(R.string.reverse_charge_msg), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = reason,
@@ -586,7 +596,7 @@ fun MonthlyBillingScreen(
                 Button(
                     onClick = {
                         viewModel.reverseCharge(ch.id, reason) { ok, err ->
-                            if (ok) reverseTargetCharge = null else inlineError = err
+                            if (ok) reverseTargetCharge = null else inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -725,7 +735,7 @@ private fun ManualChargeDialog(
                     val tId = selectedTenancy?.id ?: return@Button
                     val uTypeId = state.utilityTypes.firstOrNull { it.category == selectedType }?.id
                     onSave(tId, selectedType, uTypeId, description, amount, dueDate) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                     }
                 },
                 enabled = selectedTenancy != null && (MoneyFormatter.parseBdtToPoisha(amount) ?: 0L) > 0L
@@ -742,6 +752,7 @@ private fun ManualChargeDialog(
 private fun AddMeterDialog(
     state: BillingUiState,
     isBengali: Boolean,
+    bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
     onSave: (
         unitId: String,
@@ -775,7 +786,10 @@ private fun AddMeterDialog(
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.register_utility_meter)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 ExposedDropdownMenuBox(expanded = unitOpen, onExpandedChange = { unitOpen = !unitOpen }) {
                     OutlinedTextField(
                         value = selectedUnit?.let { stringResource(R.string.unit_display, it.unitNumber) } ?: stringResource(R.string.select_unit),
@@ -851,7 +865,7 @@ private fun AddMeterDialog(
                     val uId = selectedUnit?.id ?: return@Button
                     val utId = selectedUtility?.id ?: return@Button
                     onSave(uId, utId, meterNumber, rateText, openingReading) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                     }
                 },
                 enabled = selectedUnit != null && selectedUtility != null && meterNumber.isNotBlank()
@@ -881,7 +895,10 @@ private fun MeterReadingDialog(
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.record_reading_title, meter.meterNumber)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     stringResource(
                         R.string.rate_per_unit_info,
@@ -914,7 +931,7 @@ private fun MeterReadingDialog(
             Button(
                 onClick = {
                     onSave(reading, dateIso) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                     }
                 },
                 enabled = (MoneyFormatter.toAsciiDigits(reading.trim()).toLongOrNull() ?: -1L) >= 0L
@@ -929,11 +946,12 @@ private fun MeterReadingDialog(
 @Composable
 private fun DiscountWaiverDialog(
     charge: Charge,
+    isBengali: Boolean,
     bengaliNumerals: Boolean,
     onDismiss: () -> Unit,
     onApply: (amount: String, isWaiver: Boolean, reason: String, onResult: (Boolean, String?) -> Unit) -> Unit
 ) {
-    var amount by remember { mutableStateOf(MoneyFormatter.formatAmountOnly(charge.outstandingPoisha)) }
+    var amount by remember { mutableStateOf("") }
     var isWaiver by remember { mutableStateOf(false) }
     val defaultAdjReason = stringResource(R.string.owner_adjustment_default)
     var reason by remember { mutableStateOf(defaultAdjReason) }
@@ -945,14 +963,33 @@ private fun DiscountWaiverDialog(
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.apply_discount_or_waiver)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(
-                        R.string.open_balance_info,
-                        MoneyFormatter.formatBdt(charge.outstandingPoisha, bengaliNumerals = bengaliNumerals)
-                    ),
-                    style = MaterialTheme.typography.bodySmall
-                )
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.open_balance_info,
+                            MoneyFormatter.formatBdt(charge.outstandingPoisha, bengaliNumerals = bengaliNumerals)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            amount = MoneyFormatter.formatAmountOnly(charge.outstandingPoisha)
+                            inlineError = null
+                        },
+                        modifier = Modifier.testTag("discount_full_balance_button")
+                    ) {
+                        Text(stringResource(R.string.use_full_balance), maxLines = 1)
+                    }
+                }
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it; inlineError = null },
@@ -984,7 +1021,7 @@ private fun DiscountWaiverDialog(
             Button(
                 onClick = {
                     onApply(amount, isWaiver, reason) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                     }
                 },
                 enabled = (MoneyFormatter.parseBdtToPoisha(amount) ?: 0L) > 0L && reason.isNotBlank()

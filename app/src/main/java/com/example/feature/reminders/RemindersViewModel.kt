@@ -65,6 +65,19 @@ class RemindersViewModel(
                         isBengali
                     )
                 }
+            }.onFailure { err ->
+                if (showToast) {
+                    val fallback = LocalizationHelper.localizedMsg(
+                        "Failed to sync reminders. Please try again.",
+                        "রিমাইন্ডার আপডেট করা যায়নি। আবার চেষ্টা করুন।",
+                        isBengali
+                    )
+                    statusMessage.value = com.example.core.common.ErrorMessageFormatter.format(
+                        err.message ?: fallback,
+                        isBengali,
+                        bengaliNumerals
+                    )
+                }
             }
         }
     }

@@ -19,7 +19,8 @@
 ## 2. Layout, Compact Density & Accessibility Rules
 - `enableEdgeToEdge()` with proper `WindowInsets` on TopAppBar, Bottom NavigationBar, and scrollable content.
 - **Compact `AppSpacing` tokens**: `12.dp` horizontal screen margins, `10.dp` vertical/section gaps, `12.dp` (`10.dp` compact) card padding, `6.dp`–`8.dp` row/chip spacing.
-- **Dashboard Layout**: Merged `< Month >` + `Monthly/Annual` filter row, slim Hero NOI card with direct Income/Expense shortcuts, 2x2 compact KPI grid, interactive 6-month collection vs. due bar chart (`64.dp` bars + tap tooltip), 5 compact recent transactions, and a circular `+` Speed-Dial FAB (`Collect`, `Expense`, `Bills`, `Deposits`, `Reports`) with scrim overlay and `BackHandler` support.
+- **Dashboard Layout**: Merged `< Month >` / `< Year >` + `Monthly/Annual` filter row, optional **Welcome Quick-Start Card** when portfolio is brand-new, slim Hero NOI card with direct Income/Expense shortcuts, 2x2 compact KPI grid, interactive 6-month collection vs. due bar chart (`64.dp` bars + tap tooltip), 5 compact recent transactions, and a circular `+` Speed-Dial FAB (`Collect`, `Expense`, `Bills`, `Deposits`, `Reports`) with scrim overlay and `BackHandler` support.
+- **Dialogs, Feedback & Lock Screen**: `AppLockScreen` and all form `AlertDialog`s support `verticalScroll` for small screens, landscape mode, and large font scales; `Snackbar` banners float via `Scaffold` `snackbarHost` or bottom `Box` overlays without shifting screen content.
 - All interactive controls reserve at least `48.dp x 48.dp` touch targets.
 - Interactive elements provide `Modifier.testTag(...)` in `snake_case` and non-null `contentDescription` on meaningful icons/images.
 - Responsive width constraint (`widthIn(max = 600.dp)` centered where applicable) and `NavigationRail` on `Expanded` screens (`>= 600.dp`).

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -107,16 +108,8 @@ fun PropertiesScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        if (state.errorMessage != null || state.statusMessage != null) {
-            Snackbar(
-                action = { TextButton(onClick = viewModel::clearError) { Text(stringResource(R.string.dismiss)) } },
-                modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-            ) {
-                Text(state.errorMessage ?: state.statusMessage ?: "")
-            }
-        }
-
+    val isBn = LocalizationHelper.isCurrentLocaleBengali()
+    Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
@@ -275,11 +268,26 @@ fun PropertiesScreen(
                 }
             }
         }
+
+        if (state.errorMessage != null || state.statusMessage != null) {
+            Snackbar(
+                action = { TextButton(onClick = viewModel::clearError) { Text(stringResource(R.string.ok_label)) } },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+            ) {
+                val displayMsg = state.errorMessage?.let {
+                    com.example.core.common.ErrorMessageFormatter.format(it, isBn, bengaliNumerals)
+                } ?: state.statusMessage ?: ""
+                Text(displayMsg)
+            }
+        }
     }
 
     if (showAddDialog) {
         PropertyFormDialog(
             initial = null,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showAddDialog = false },
             onSave = { name, address, type, desc, imageUri, onResult ->
                 viewModel.saveProperty(null, name, address, type, desc, imageUri) { ok, err ->
@@ -406,6 +414,7 @@ private fun PropertySummaryCard(
 @Composable
 fun PropertyFormDialog(
     initial: Property?,
+    bengaliNumerals: Boolean = LocalizationHelper.isCurrentLocaleBengali(),
     onDismiss: () -> Unit,
     onSave: (
         name: String,
@@ -419,6 +428,7 @@ fun PropertyFormDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val photoSaveFailedMsg = stringResource(R.string.photo_save_failed)
+    val isBn = LocalizationHelper.isCurrentLocaleBengali()
 
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var address by remember { mutableStateOf(initial?.address ?: "") }
@@ -521,7 +531,9 @@ fun PropertyFormDialog(
             Button(
                 onClick = {
                     onSave(name, address, propertyType, description, imageUri) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) {
+                            inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBn, bengaliNumerals)
+                        }
                     }
                 },
                 enabled = name.isNotBlank() && address.isNotBlank(),

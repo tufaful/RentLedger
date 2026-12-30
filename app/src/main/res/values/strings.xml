@@ -120,7 +120,7 @@
     <string name="developer_github_display">github.com/tufaful/RentLedger</string>
     <string name="developer_github_url" translatable="false">https://github.com/tufaful/RentLedger</string>
     <string name="developer_email_label">Contact Email</string>
-    <string name="developer_email" translatable="false">ambia.inbox@gmail.com</string>
+    <string name="developer_email" translatable="false">tufaful.inbox@gmail.com</string>
     <string name="open_link_error">No app available to open this link.</string>
     <string name="open_email_error">No email app available on this device.</string>
 
@@ -603,4 +603,40 @@
     <string name="tap_to_add_expense_hint">Tap to add</string>
     <string name="end_tenancy_unsettled_deposit_warning">Security deposit held: %1$s. Refund or settle it under Security Deposits.</string>
     <string name="end_tenancy_unsettled_due_warning">Unpaid dues remaining: %1$s. You can still collect them after ending the agreement.</string>
+    <string name="welcome_title">Welcome to RentLedger</string>
+    <string name="welcome_subtitle">Set up your rental portfolio in 3 quick steps—everything stays 100% offline on your phone.</string>
+    <string name="quick_start_step_1">1. Add your building or property</string>
+    <string name="quick_start_step_2">2. Create flats/units inside the property</string>
+    <string name="quick_start_step_3">3. Add tenants and start monthly billing</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
+    <string name="go_to_tenants">Go to Tenants</string>
+    <string name="no_audit_logs_title">No activity recorded yet</string>
+    <string name="no_audit_logs_desc">Recent actions like billing, payments, backups, and security updates will appear here (up to 7 days, max 100 entries).</string>
+    <string name="pin_lost_warning">Important: There is no online PIN reset. If you forget your PIN, you will need to clear app data or restore a backup.</string>
+    <string name="open_app_settings">Open Settings</string>
+    <string name="no_dialer_app_error">No phone app available on this device.</string>
+    <string name="no_sms_app_error">No messaging app available on this device.</string>
+    <string name="manual_alloc_max_hint">Max payable for this bill: %1$s</string>
+    <string name="backup_op_export">Export</string>
+    <string name="backup_op_restore">Restore</string>
+    <string name="backup_status_verified">Verified</string>
+    <string name="backup_status_success">Success</string>
+    <string name="backup_status_failed">Failed</string>
+    <string name="backup_integrity_code">Security code: %1$s</string>
+    <string name="voucher_landlord_business">Landlord / Business</string>
+    <string name="voucher_tenant">Tenant</string>
+    <string name="voucher_property">Property</string>
+    <string name="voucher_unit">Unit</string>
+    <string name="voucher_payment_method">Payment Method</string>
+    <string name="voucher_reference">Reference / TrxID</string>
+    <string name="voucher_notes">Notes</string>
+    <string name="voucher_internal_audit_note">Internal audit only (%1$s) — excluded from customer receipts</string>
+    <string name="voucher_account_col">Account</string>
+    <string name="voucher_total_label">Total</string>
+    <string name="voucher_pdf_save_failed">Failed to save PDF</string>
+    <string name="voucher_share_failed">Unable to open share sheet</string>
+    <string name="voucher_pdf_share_failed">Unable to share PDF</string>
+    <string name="use_full_balance">Full balance</string>
+    <string name="month_filter_not_set">Select month</string>
 </resources>

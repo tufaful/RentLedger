@@ -484,7 +484,7 @@ private fun LedgerMonthFilterBar(
                 }
                 val displayMonth = selectedMonth?.let {
                     DateUtil.formatMonthYear(it, short = true, isBengali = isBn, bengaliNumerals = bengaliNumerals)
-                } ?: DateUtil.formatMonthYear(currentMonth, short = true, isBengali = isBn, bengaliNumerals = bengaliNumerals)
+                } ?: stringResource(R.string.month_filter_not_set)
                 TextButton(onClick = { onMonthChange(selectedMonth ?: currentMonth) }) {
                     Text(
                         text = displayMonth,

@@ -78,7 +78,7 @@ Generate professional reports anytime and export them as **PDF**, **CSV**, or **
 - **100% Offline & Private:** Your financial records live exclusively on your phone. RentLedger has **no sign-up, no cloud storage, no ads, and no tracking**.
 - **App Lock:** Protect your accounts with a **PIN** (with current-PIN verification and failed-attempt lockout timer) and **Fingerprint / Biometric unlock**.
 - **Encrypted Backups:** Export password-protected `.rledger` backup files (AES-256-GCM encryption). Before restoring any backup, RentLedger automatically creates a safety backup of your current data.
-- **Activity History:** Built-in audit log keeps track of important changes, security actions, and backups.
+- **Activity History:** Built-in audit log keeps track of important changes, security actions, and backups (up to 7 days or 100 entries).
 
 > ⚠️ **Important:** Because RentLedger does not store your data on any online server:
 > - **Back up regularly** and save your `.rledger` file somewhere safe (Google Drive, email to yourself, SD card, or computer).
@@ -91,7 +91,7 @@ Generate professional reports anytime and export them as **PDF**, **CSV**, or **
 
 > 📖 **Need a detailed walkthrough?** Read the full [**User Guide & Monthly Workflow**](docs/USER_GUIDE.md).
 
-1. **Launch RentLedger** — Explore the built-in **demo portfolio** to see how everything works, or go to **Settings** to start fresh with a clean ledger.
+1. **Launch RentLedger** — Start directly with a clean ledger and set up your owner profile in **Settings**.
 2. **Add your property, units, and tenants** with their rent amounts and security deposits.
 3. **Run Monthly Billing** to create rent and utility charges.
 4. **Record payments and expenses** and share PDF receipts directly with tenants.
@@ -119,9 +119,11 @@ Yes, RentLedger is open-source and free under the Apache License 2.0.
 
 Found a bug or have a feature suggestion?  
 - Report an issue: [GitHub Issues](https://github.com/tufaful/RentLedger/issues)
-- Contact developer: [ambia.inbox@gmail.com](mailto:ambia.inbox@gmail.com)
+- Contact developer: [tufaful.inbox@gmail.com](mailto:tufaful.inbox@gmail.com)
 - Review release history: [Changelog](CHANGELOG.md)
-- Security & privacy policy: [SECURITY.md](SECURITY.md)
+- Privacy policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+- Security policy: [SECURITY.md](SECURITY.md)
+- Play Store release guide (বাংলা): [docs/PLAY_STORE_RELEASE_GUIDE_BN.md](docs/PLAY_STORE_RELEASE_GUIDE_BN.md)
 
 ---
 

@@ -235,8 +235,12 @@ class ReportsViewModel(
     }
 
     fun nextMonth() {
-        lastExportedFile.value = null
-        selectedMonth.value = DateUtil.previousBillingMonth(selectedMonth.value, -1)
+        val current = DateUtil.currentYearMonth()
+        val candidate = DateUtil.nextBillingMonth(selectedMonth.value, 1)
+        if (candidate <= current) {
+            lastExportedFile.value = null
+            selectedMonth.value = candidate
+        }
     }
 
     fun exportReport(format: ExportFormat) {
@@ -255,7 +259,12 @@ class ReportsViewModel(
                     "Exported ${format.extension.uppercase()}: ${file.name}"
                 }
             }.onFailure {
-                errorMessage.value = it.message ?: if (isBn) "রপ্তানি ব্যর্থ হয়েছে" else "Export failed"
+                val fallback = if (isBn) "রপ্তানি ব্যর্থ হয়েছে" else "Export failed"
+                errorMessage.value = com.example.core.common.ErrorMessageFormatter.format(
+                    it.message ?: fallback,
+                    isBn,
+                    current.bengaliNumerals
+                )
             }
         }
     }
@@ -275,7 +284,12 @@ class ReportsViewModel(
                     "Report saved to device."
                 }
             }.onFailure {
-                errorMessage.value = it.message ?: if (isBn) "সংরক্ষণ ব্যর্থ হয়েছে" else "Failed to save file"
+                val fallback = if (isBn) "সংরক্ষণ ব্যর্থ হয়েছে" else "Failed to save file"
+                errorMessage.value = com.example.core.common.ErrorMessageFormatter.format(
+                    it.message ?: fallback,
+                    isBn,
+                    current.bengaliNumerals
+                )
             }
         }
     }

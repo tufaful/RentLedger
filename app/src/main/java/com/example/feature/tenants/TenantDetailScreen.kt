@@ -138,6 +138,20 @@ fun TenantDetailScreen(
 
     Scaffold(
         containerColor = ledgerScaffoldContainerColor(),
+        snackbarHost = {
+            if (state.errorMessage != null || state.statusMessage != null) {
+                val isBnMsg = LocalizationHelper.isCurrentLocaleBengali()
+                Snackbar(
+                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+                ) {
+                    val displayMsg = state.errorMessage?.let {
+                        com.example.core.common.ErrorMessageFormatter.format(it, isBnMsg, bengaliNumerals)
+                    } ?: state.statusMessage ?: ""
+                    Text(displayMsg)
+                }
+            }
+        },
         topBar = {
             TaskFlowTopBar(
                 title = tenant?.fullName ?: stringResource(R.string.tenant_statement_title),
@@ -157,15 +171,6 @@ fun TenantDetailScreen(
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.errorMessage != null || state.statusMessage != null) {
-                Snackbar(
-                    action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                    modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-                ) {
-                    Text(state.errorMessage ?: state.statusMessage ?: "")
-                }
-            }
-
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
@@ -485,6 +490,7 @@ fun TenantDetailScreen(
     if (showEditTenant && tenant != null) {
         TenantFormDialog(
             initial = tenant,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showEditTenant = false },
             onSave = { name, mobile, addr, photo, idType, idNum, emName, emPhone, notes, onResult ->
                 viewModel.saveTenant(tenant.id, name, mobile, addr, photo, idType, idNum, emName, emPhone, notes) { ok, err ->
@@ -522,7 +528,10 @@ fun TenantDetailScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.edit_tenancy)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     DatePickerField(
                         label = stringResource(R.string.end_date_optional_label),
                         valueIso = endDate,
@@ -562,7 +571,7 @@ fun TenantDetailScreen(
                 Button(onClick = {
                     val dayInt = (MoneyFormatter.toAsciiDigits(dueDay.trim()).toIntOrNull() ?: target.dueDay).coerceIn(1, 28)
                     viewModel.updateTenancyDetails(target.id, endDate.ifBlank { null }, dayInt, agreementNo, notes) { ok, err ->
-                        if (ok) editTenancyTarget = null else inlineError = err
+                        if (ok) editTenancyTarget = null else inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                     }
                 }) {
                     Text(stringResource(R.string.save))
@@ -583,7 +592,10 @@ fun TenantDetailScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.reverse_advance_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(stringResource(R.string.reverse_advance_msg), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = reason,
@@ -600,7 +612,7 @@ fun TenantDetailScreen(
                 Button(
                     onClick = {
                         viewModel.reverseAdvanceApplication(advEntry.entry.id, reason.ifBlank { "Correction" }) { ok, err ->
-                            if (ok) reverseAdvanceTarget = null else inlineError = err
+                            if (ok) reverseAdvanceTarget = null else inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -626,7 +638,10 @@ fun TenantDetailScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.create_rent_term_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         stringResource(R.string.create_rent_term_desc),
                         style = MaterialTheme.typography.bodySmall,
@@ -664,7 +679,7 @@ fun TenantDetailScreen(
                 Button(
                     onClick = {
                         viewModel.addRentRevision(target.id, newRent, effectiveDate, reason) { ok, err ->
-                            if (ok) reviseTenancy = null else inlineError = err
+                            if (ok) reviseTenancy = null else inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                         }
                     },
                     enabled = newRent.isNotBlank() && DateUtil.isValidIsoDate(effectiveDate)
@@ -688,7 +703,10 @@ fun TenantDetailScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 520.dp),
             title = { Text(stringResource(R.string.end_terminate_tenancy_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     val heldDepositPoisha = summary?.securityDepositHeldPoisha ?: 0L
                     if (heldDepositPoisha > 0L) {
                         Surface(
@@ -760,7 +778,7 @@ fun TenantDetailScreen(
                 Button(
                     onClick = {
                         viewModel.endTenancy(target.id, endDate, terminate = true, reason = reason) { ok, err ->
-                            if (ok) endTenancyTarget = null else inlineError = err
+                            if (ok) endTenancyTarget = null else inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                         }
                     },
                     enabled = DateUtil.isValidIsoDate(endDate),
@@ -773,7 +791,7 @@ fun TenantDetailScreen(
                 TextButton(
                     onClick = {
                         viewModel.endTenancy(target.id, endDate, terminate = false, reason = reason) { ok, err ->
-                            if (ok) endTenancyTarget = null else inlineError = err
+                            if (ok) endTenancyTarget = null else inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                         }
                     },
                     enabled = DateUtil.isValidIsoDate(endDate)
@@ -949,7 +967,7 @@ private fun AssignVacantUnitDialog(
                                 agreementNo,
                                 notes
                             ) { ok, err ->
-                                if (!ok) inlineError = err
+                                if (!ok) inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBengali, bengaliNumerals)
                             }
                         }
                     },

@@ -11,4 +11,4 @@
 Because RentLedger operates 100% offline with no cloud sync, **device loss or uninstallation without an exported `.rledger` backup will permanently lose local records**. Landlords are advised to periodically export encrypted `.rledger` backups to external or cloud drive storage via the Storage Access Framework.
 
 ## Reporting Vulnerabilities
-Please report security vulnerabilities responsibly via GitHub Security Advisories in `tufaful/RentLedger` or email **ambia.inbox@gmail.com** before public disclosure.
+Please report security vulnerabilities responsibly via GitHub Security Advisories in `tufaful/RentLedger` or email **tufaful.inbox@gmail.com** before public disclosure.

@@ -2,12 +2,14 @@ package com.example.feature.tenants
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
@@ -61,6 +64,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -128,16 +132,11 @@ fun TenantsScreen(
     val totalDue = state.summaries.sumOf { it.outstandingPoisha }
     val totalAdvance = state.summaries.sumOf { it.advanceBalancePoisha }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        if (state.errorMessage != null || state.statusMessage != null) {
-            Snackbar(
-                action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
-                modifier = Modifier.padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 6.dp)
-            ) {
-                Text(state.errorMessage ?: state.statusMessage ?: "")
-            }
-        }
+    val isBn = LocalizationHelper.isCurrentLocaleBengali()
+    val noDialerMsg = stringResource(R.string.no_dialer_app_error)
+    val noSmsMsg = stringResource(R.string.no_sms_app_error)
 
+    Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag("tenants_list"),
             contentPadding = PaddingValues(horizontal = AppSpacing.ScreenHorizontal, vertical = AppSpacing.ScreenVertical),
@@ -208,22 +207,24 @@ fun TenantsScreen(
                 }
             }
 
-            item {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = viewModel::setSearch,
-                    placeholder = { Text(stringResource(R.string.search_tenant_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { viewModel.setSearch("") }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
+            if (state.summaries.isNotEmpty()) {
+                item {
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::setSearch,
+                        placeholder = { Text(stringResource(R.string.search_tenant_hint)) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { viewModel.setSearch("") }) {
+                                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
+                                }
                             }
-                        }
-                    } else null,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("tenant_search_input")
-                )
+                        } else null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("tenant_search_input")
+                    )
+                }
             }
 
             item {
@@ -296,6 +297,8 @@ fun TenantsScreen(
                             if (phone.isNotBlank()) {
                                 runCatching {
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                                }.onFailure {
+                                    Toast.makeText(context, noDialerMsg, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -304,6 +307,8 @@ fun TenantsScreen(
                             if (phone.isNotBlank()) {
                                 runCatching {
                                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")))
+                                }.onFailure {
+                                    Toast.makeText(context, noSmsMsg, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -357,11 +362,26 @@ fun TenantsScreen(
                 }
             }
         }
+
+        if (state.errorMessage != null || state.statusMessage != null) {
+            Snackbar(
+                action = { TextButton(onClick = viewModel::clearMessages) { Text(stringResource(R.string.ok_label)) } },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = AppSpacing.ScreenHorizontal, vertical = 12.dp)
+            ) {
+                val displayMsg = state.errorMessage?.let {
+                    com.example.core.common.ErrorMessageFormatter.format(it, isBn, bengaliNumerals)
+                } ?: state.statusMessage ?: ""
+                Text(displayMsg)
+            }
+        }
     }
 
     if (showAddTenant) {
         TenantFormDialog(
             initial = null,
+            bengaliNumerals = bengaliNumerals,
             onDismiss = { showAddTenant = false },
             onSave = { name, mobile, addr, photo, idType, idNum, emName, emPhone, notes, onResult ->
                 viewModel.saveTenant(null, name, mobile, addr, photo, idType, idNum, emName, emPhone, notes) { ok, err ->
@@ -424,27 +444,41 @@ private fun TenantSummaryCard(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            when {
-                summary.outstandingPoisha > 0L -> StatusTag(
-                    text = stringResource(R.string.due_amount_label, MoneyFormatter.formatBdt(summary.outstandingPoisha, bengaliNumerals = bengaliNumerals)),
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                )
-                summary.advanceBalancePoisha > 0L -> StatusTag(
-                    text = stringResource(R.string.adv_amount_label, MoneyFormatter.formatBdt(summary.advanceBalancePoisha, bengaliNumerals = bengaliNumerals)),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-                summary.activeTenancy == null && summary.totalBilledPoisha == 0L -> StatusTag(
-                    text = stringResource(R.string.filter_unassigned),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                else -> StatusTag(
-                    text = stringResource(R.string.settled_label),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                when {
+                    summary.outstandingPoisha > 0L -> {
+                        StatusTag(
+                            text = stringResource(R.string.due_amount_label, MoneyFormatter.formatBdt(summary.outstandingPoisha, bengaliNumerals = bengaliNumerals)),
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        if (summary.advanceBalancePoisha > 0L) {
+                            StatusTag(
+                                text = stringResource(R.string.adv_amount_label, MoneyFormatter.formatBdt(summary.advanceBalancePoisha, bengaliNumerals = bengaliNumerals)),
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                    summary.advanceBalancePoisha > 0L -> StatusTag(
+                        text = stringResource(R.string.adv_amount_label, MoneyFormatter.formatBdt(summary.advanceBalancePoisha, bengaliNumerals = bengaliNumerals)),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    summary.activeTenancy == null && summary.totalBilledPoisha == 0L -> StatusTag(
+                        text = stringResource(R.string.filter_unassigned),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> StatusTag(
+                        text = stringResource(R.string.settled_label),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -498,6 +532,7 @@ private fun TenantSummaryCard(
 @Composable
 fun TenantFormDialog(
     initial: Tenant?,
+    bengaliNumerals: Boolean = LocalizationHelper.isCurrentLocaleBengali(),
     onDismiss: () -> Unit,
     onSave: (
         fullName: String,
@@ -515,6 +550,7 @@ fun TenantFormDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val photoSaveFailedMsg = stringResource(R.string.photo_save_failed)
+    val isBn = LocalizationHelper.isCurrentLocaleBengali()
 
     var fullName by remember { mutableStateOf(initial?.fullName ?: "") }
     var mobile by remember { mutableStateOf(initial?.mobileNumber ?: "") }
@@ -578,6 +614,7 @@ fun TenantFormDialog(
                     value = mobile,
                     onValueChange = { mobile = it; inlineError = null },
                     label = { Text(stringResource(R.string.phone)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("tenant_mobile_input")
                 )
@@ -631,6 +668,7 @@ fun TenantFormDialog(
                                 value = emPhone,
                                 onValueChange = { emPhone = it },
                                 label = { Text(stringResource(R.string.emergency_phone_label)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -670,7 +708,9 @@ fun TenantFormDialog(
                         idType.ifBlank { null }, idNum.ifBlank { null },
                         emName.ifBlank { null }, emPhone.ifBlank { null }, notes
                     ) { ok, err ->
-                        if (!ok) inlineError = err
+                        if (!ok) {
+                            inlineError = com.example.core.common.ErrorMessageFormatter.format(err, isBn, bengaliNumerals)
+                        }
                     }
                 },
                 enabled = fullName.isNotBlank() && mobile.isNotBlank(),

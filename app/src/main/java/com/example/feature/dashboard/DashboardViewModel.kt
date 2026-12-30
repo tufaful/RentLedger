@@ -78,4 +78,16 @@ class DashboardViewModel(
             billingMonth.value = candidate
         }
     }
+
+    fun previousYear() {
+        billingMonth.value = DateUtil.previousBillingMonth(billingMonth.value, 12)
+    }
+
+    fun nextYear() {
+        val currentYear = DateUtil.currentYearMonth().take(4)
+        val candidate = DateUtil.nextBillingMonth(billingMonth.value, 12)
+        if (candidate.take(4) <= currentYear) {
+            billingMonth.value = candidate.coerceAtMost(DateUtil.currentYearMonth())
+        }
+    }
 }

@@ -59,7 +59,13 @@ class BackupViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupUiState())
 
-    fun exportBackup(context: Context, uri: Uri, password: String, fileName: String) {
+    fun exportBackup(
+        context: Context,
+        uri: Uri,
+        password: String,
+        fileName: String,
+        bengaliNumerals: Boolean = false
+    ) {
         viewModelScope.launch {
             isBusy.value = true
             runCatching {
@@ -73,9 +79,13 @@ class BackupViewModel(
                     record
                 }
             }.onSuccess { rec ->
+                val kbStr = LocalizationHelper.toDisplayDigits(
+                    maxOf(1L, rec.sizeBytes / 1024).toString(),
+                    bengaliNumerals
+                )
                 statusMessage.value = LocalizationHelper.localizedMsg(
-                    "Encrypted backup saved (${maxOf(1L, rec.sizeBytes / 1024)} KB, SHA-256 verified).",
-                    "এনক্রিপ্টেড ব্যাকআপ সংরক্ষিত হয়েছে (${maxOf(1L, rec.sizeBytes / 1024)} KB, SHA-256 যাচাইকৃত)।"
+                    "Encrypted backup saved ($kbStr KB, verified).",
+                    "এনক্রিপ্টেড ব্যাকআপ সংরক্ষিত হয়েছে ($kbStr KB, যাচাইকৃত)।"
                 )
             }.onFailure {
                 errorMessage.value = it.message ?: LocalizationHelper.localizedMsg("Backup export failed", "ব্যাকআপ রপ্তানি ব্যর্থ হয়েছে")
